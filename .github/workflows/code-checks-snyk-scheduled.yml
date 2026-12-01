@@ -4,9 +4,6 @@ on:
   schedule:
     - cron: '0 0 */1 * *'
   workflow_dispatch:
-  push:
-    branches:
-      - AB2D-7526/scheduled-snyk-monitor-job
 
 permissions:
   id-token: write
