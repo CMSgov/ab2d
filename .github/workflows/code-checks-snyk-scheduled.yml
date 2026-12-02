@@ -2,7 +2,7 @@ name: code-checks (snyk code scheduled)
 
 on:
   schedule:
-    - cron: '0 0 */2 * *'
+    - cron: '0 0 */1 * *'
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  scheduled-code-checks:
+  # Run 'snyk code' to identify vulnerabilities in AB2D source code
+  scheduled-code-checks-snyk:
     name: 'Scheduled Code Checks for AB2D'
     uses: CMSGov/CDAP/.github/workflows/code-checks-snyk.yml@028524afd97e26370e0dd812faad64b9a2ad558b
     with:
@@ -18,3 +19,10 @@ jobs:
       ref: main
     secrets:
       PROD_ACCOUNT: ${{ secrets.PROD_ACCOUNT }}
+
+  # Run 'snyk monitor' to identify vulnerabilities in dependencies of AB2D deployed apps
+  scheduled-snyk-monitor:
+    uses: ./.github/workflows/snyk-monitor.yml
+    with:
+      branch: main
+    secrets: inherit
