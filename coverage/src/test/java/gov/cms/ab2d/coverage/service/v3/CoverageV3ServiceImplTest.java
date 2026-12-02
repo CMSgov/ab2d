@@ -4,7 +4,6 @@ import gov.cms.ab2d.common.properties.PropertiesService;
 import gov.cms.ab2d.contracts.model.ContractDTO;
 import gov.cms.ab2d.coverage.CoverageV3PostgresContainer;
 import gov.cms.ab2d.coverage.model.*;
-import gov.cms.ab2d.coverage.model.v3.CoverageV3Periods;
 import gov.cms.ab2d.coverage.service.v3.audit.CoverageV3AuditLog;
 import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,20 +14,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.io.OutputStream;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.locks.Lock;
 
-import static gov.cms.ab2d.common.util.PropertyConstants.V3_ON;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @Testcontainers
@@ -59,7 +54,7 @@ class CoverageV3ServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        syncService = new CoverageV3SyncServiceImpl(container.getDataSource(), lockWrapper, lockWrapper, audit, metrics, propertiesService);
+        syncService = new CoverageV3SyncServiceImpl(container.getDataSource(), new DataSourceTransactionManager(container.getDataSource()), lockWrapper, lockWrapper, audit, metrics, propertiesService);
         service = new CoverageV3ServiceImpl(container.getDataSource(), propertiesService, syncService);
     }
 

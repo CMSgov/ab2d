@@ -56,7 +56,7 @@ public class CoverageV3ScheduledTasks {
 				}
 
 			} catch (Exception e) {
-				log.error("Error calling copyFromStagingTablesToRecent for contract {}", contract);
+				log.error("[V3] Error calling copyFromStagingTablesToRecent for contract {}", contract, e);
 			}
 		}
 	}
@@ -91,7 +91,7 @@ public class CoverageV3ScheduledTasks {
 					return;
 				}
 			} catch (Exception e) {
-				log.error("[V3] Error calling moveToHistorical for contract {}", contract);
+				log.error("[V3] Error calling moveToHistorical for contract {}", contract, e);
 			}
 		}
 	}
