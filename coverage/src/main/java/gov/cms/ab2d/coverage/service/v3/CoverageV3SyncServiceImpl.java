@@ -14,15 +14,21 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
 
-import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import static gov.cms.ab2d.common.util.PropertyConstants.*;
 import static gov.cms.ab2d.coverage.service.v3.CoverageV3ServiceImpl.executeTimedQuery;
@@ -42,15 +48,22 @@ public class CoverageV3SyncServiceImpl  implements CoverageV3SyncService {
     private final CoverageV3SyncMetrics metrics;
     private final PropertiesService propertiesService;
     private final DataSource dataSource;
+    private final TransactionTemplate archiveTransaction;
+
+    private final Set<String> contractsPendingSummaryRebuild = ConcurrentHashMap.newKeySet();
 
     public CoverageV3SyncServiceImpl(
             DataSource dataSource,
+            PlatformTransactionManager transactionManager,
             @Qualifier("recentCoverageLock") CoverageV3LockWrapper recentCoverageLock,
             @Qualifier("historicalCoverageLock") CoverageV3LockWrapper historicalCoverageLock,
             CoverageV3AuditLog audit,
             CoverageV3SyncMetrics metrics,
             PropertiesService propertiesService) {
         this.dataSource = dataSource;
+        this.archiveTransaction = new TransactionTemplate(transactionManager);
+        this.archiveTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.archiveTransaction.setTimeout(ARCHIVE_TRANSACTION_TIMEOUT_SECONDS);
         this.recentCoverageLock = recentCoverageLock;
         this.historicalCoverageLock = historicalCoverageLock;
         this.audit = audit;
@@ -60,6 +73,10 @@ public class CoverageV3SyncServiceImpl  implements CoverageV3SyncService {
 
 
     private static final String HISTORY_SUMMARY_WORK_MEM = "512MB";
+
+    // Upper bound for each archive transaction. The Postgres statement_timeout is disabled inside them because the
+    // history summary rebuild for large contracts (e.g. S4802, ~14M rows) can run longer than the server default
+    private static final int ARCHIVE_TRANSACTION_TIMEOUT_SECONDS = 10_800;
 
     private static final String COVERAGE_V3_TABLE_RECENT = "v3.coverage_v3";
     private static final String COVERAGE_V3_TABLE_HISTORICAL = "v3.coverage_v3_historical";
@@ -443,8 +460,7 @@ public class CoverageV3SyncServiceImpl  implements CoverageV3SyncService {
         return result;
     }
 
-    // Set query timeout of 3 hours, otherwise large contracts may cause org.springframework.dao.QueryTimeoutException
-    @Transactional(timeout=10_800)
+    // Archives a contract in two transactions, each without a Postgres statement_timeout:
     @Trace(operationName = "ab2d.coverage.sync_to_historical_v3")
     public CoverageV3SyncResult moveToHistorical(String contract, CoverageV3SyncSource source) {
         DatadogSpans.setTag("contract", contract);
@@ -472,31 +488,61 @@ public class CoverageV3SyncServiceImpl  implements CoverageV3SyncService {
         val locked = lock.tryLock();
         try {
             if (locked) {
-                int rowsMoved = moveToHistoricalInternal(contract);
+                final int rowsMoved;
+                try {
+                    rowsMoved = inArchiveTransaction(() -> executeTimedQuery(
+                            format("[V3] moveToHistoricalInternal contract=%s", contract),
+                            () -> moveToHistoricalInternal(contract)
+                    ));
+                } catch (RuntimeException e) {
+                    log.error("[V3] Failed to move rows to historical coverage table for contract {}", contract, e);
+                    result = SYNC_FAILED_FOR_CONTRACT;
+                    audit.log(action, result, contract, "moveToHistoricalInternal failed: " + e.getMessage(),
+                            Map.of("exception", e.getClass().getName()));
+                    metrics.recordHistorical(source, contract, result, null, null);
+                    return result;
+                }
                 DatadogSpans.setMetric("coverage.v3.rows_moved", rowsMoved);
                 log.info("[V3] Moved {} rows to historical coverage table for contract {}", rowsMoved, contract);
 
                 if (rowsMoved > 0) {
                     audit.log(action, null, contract, null, Map.of("rowsMoved", rowsMoved));
-
-                    try {
-                        populateHistorySummaryForContract(contract);
-                        audit.log(action, null, contract, "Populated history summary table", null);
-                    } catch (Exception e) {
-                        audit.log(action, null, contract, "Failed to populate history summary table", null);
-                        throw e;
-                    }
-
-                    try {
-                        populateHistorySummaryCoveragePeriodsForContract(contract);
-                        audit.log(action, null, contract, "Populated history summary coverage period table", null);
-                    } catch (Exception e) {
-                        audit.log(action, null, contract, "Failed to populate history summary coverage period table", null);
-                        throw e;
-                    }
-
+                    contractsPendingSummaryRebuild.add(contract);
                 }
-                int rowsDeleted = deleteMonthsOldCoverage(contract);
+
+                val rebuildSummary = contractsPendingSummaryRebuild.contains(contract);
+                if (rebuildSummary && rowsMoved == 0) {
+                    log.info("[V3] Rebuilding history summary for contract {}: rows were moved to historical by an "
+                            + "earlier pass whose rebuild failed", contract);
+                }
+
+                final int rowsDeleted;
+                try {
+                    rowsDeleted = inArchiveTransaction(() -> {
+                        if (rebuildSummary) {
+                            rebuildHistorySummary(contract);
+                        }
+                        return executeTimedQuery(
+                                format("[V3] deleteMonthsOldCoverage contract=%s", contract),
+                                () -> deleteMonthsOldCoverage(contract)
+                        );
+                    });
+                } catch (RuntimeException e) {
+                    log.error("[V3] Failed to rebuild history summary or delete archived rows for contract {}; "
+                            + "rows already moved to historical are kept and the rebuild will be retried",
+                            contract, e);
+                    result = SYNC_FAILED_FOR_CONTRACT;
+                    audit.log(action, result, contract, "History summary rebuild or delete failed: " + e.getMessage(),
+                            Map.of("exception", e.getClass().getName(), "rowsMoved", rowsMoved));
+                    metrics.recordHistorical(source, contract, result, rowsMoved, null);
+                    return result;
+                }
+                contractsPendingSummaryRebuild.remove(contract);
+                if (rebuildSummary) {
+                    audit.log(action, null, contract, "Populated history summary table", null);
+                    audit.log(action, null, contract, "Populated history summary coverage period table", null);
+                }
+
                 DatadogSpans.setMetric("coverage.v3.rows_deleted", rowsDeleted);
                 log.info("[V3] Deleted {} rows from recent coverage table for contract {}", rowsDeleted, contract);
 
@@ -641,6 +687,24 @@ public class CoverageV3SyncServiceImpl  implements CoverageV3SyncService {
 
         val parameters = Map.of("contract", contract, "year", year, "month", month);
         return DataAccessUtils.intResult(template.queryForList(insertRowsByMonth, parameters, Integer.class));
+    }
+
+    int inArchiveTransaction(Supplier<Integer> work) {
+        return Objects.requireNonNull(archiveTransaction.execute(status -> {
+            new JdbcTemplate(dataSource).execute("SET LOCAL statement_timeout = 0");
+            return work.get();
+        }));
+    }
+
+    void rebuildHistorySummary(String contract) {
+        executeTimedQuery(format("[V3] populateHistorySummaryForContract contract=%s", contract), () -> {
+            populateHistorySummaryForContract(contract);
+            return null;
+        });
+        executeTimedQuery(format("[V3] populateHistorySummaryCoveragePeriodsForContract contract=%s", contract), () -> {
+            populateHistorySummaryCoveragePeriodsForContract(contract);
+            return null;
+        });
     }
 
     int moveToHistoricalInternal(final String contract) {
