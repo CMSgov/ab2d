@@ -74,8 +74,6 @@ public class CoverageV3SyncServiceImpl  implements CoverageV3SyncService {
 
     private static final String HISTORY_SUMMARY_WORK_MEM = "512MB";
 
-    // Upper bound for each archive transaction. The Postgres statement_timeout is disabled inside them because the
-    // history summary rebuild for large contracts (e.g. S4802, ~14M rows) can run longer than the server default
     private static final int ARCHIVE_TRANSACTION_TIMEOUT_SECONDS = 10_800;
 
     private static final String COVERAGE_V3_TABLE_RECENT = "v3.coverage_v3";
