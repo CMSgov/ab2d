@@ -15,6 +15,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -58,6 +59,7 @@ class CoverageV3SyncServiceImplTest {
 
 		service = new CoverageV3SyncServiceImpl(
 			container.getDataSource(),
+			new DataSourceTransactionManager(container.getDataSource()),
 			lockWrapper,
 			lockWrapper,
 			audit,
@@ -169,6 +171,7 @@ class CoverageV3SyncServiceImplTest {
 	void copyFromStagingTablesToRecent_TestContract() {
 		service = new CoverageV3SyncServiceImpl(
 				container.getDataSource(),
+				new DataSourceTransactionManager(container.getDataSource()),
 				lockWrapper,
 				lockWrapper,
 				audit,
@@ -188,6 +191,7 @@ class CoverageV3SyncServiceImplTest {
 	void copyFromStagingTablesToRecent_ContractNotAttested() {
 		service = new CoverageV3SyncServiceImpl(
 				container.getDataSource(),
+				new DataSourceTransactionManager(container.getDataSource()),
 				lockWrapper,
 				lockWrapper,
 				audit,
@@ -213,6 +217,7 @@ class CoverageV3SyncServiceImplTest {
 	void copyFromStagingTablesToRecent_SourceCronJob() {
 		service = new CoverageV3SyncServiceImpl(
 				container.getDataSource(),
+				new DataSourceTransactionManager(container.getDataSource()),
 				lockWrapper,
 				lockWrapper,
 				audit,
@@ -245,6 +250,7 @@ class CoverageV3SyncServiceImplTest {
 		when(lock.tryLock()).thenReturn(true);
 		service = new CoverageV3SyncServiceImpl(
 				container.getDataSource(),
+				new DataSourceTransactionManager(container.getDataSource()),
 				lockWrapper,
 				lockWrapper,
 				audit,
@@ -296,6 +302,7 @@ class CoverageV3SyncServiceImplTest {
 	void testIsContractAttested() {
 		service = new CoverageV3SyncServiceImpl(
 				container.getDataSource(),
+				new DataSourceTransactionManager(container.getDataSource()),
 				lockWrapper,
 				lockWrapper,
 				audit,
@@ -325,6 +332,7 @@ class CoverageV3SyncServiceImplTest {
 
 		service = new CoverageV3SyncServiceImpl(
 				container.getDataSource(),
+				new DataSourceTransactionManager(container.getDataSource()),
 				lockWrapper,
 				lockWrapper,
 				audit,
