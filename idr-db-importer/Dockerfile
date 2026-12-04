@@ -1,4 +1,4 @@
-FROM --platform=linux/arm64 amazoncorretto:25-al2023-jdk
+FROM --platform=linux/arm64 amazoncorretto:25.0.5-al2023
 
 WORKDIR /usr/src/ab2d-idr-db-importer
 
