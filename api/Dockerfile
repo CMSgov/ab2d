@@ -1,4 +1,4 @@
-FROM amazoncorretto:25-al2023-jdk
+FROM amazoncorretto:25.0.5-al2023
 WORKDIR /usr/src/ab2d-api
 COPY target/api-*-SNAPSHOT.jar /usr/src/ab2d-api/api.jar
 COPY target/datadog/dd-java-agent.jar /usr/src/ab2d-api/datadog/dd-java-agent.jar

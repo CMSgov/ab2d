@@ -1,5 +1,4 @@
-#AWS Corretto and AL2
-FROM amazoncorretto:25-al2023-jdk
+FROM amazoncorretto:25.0.5-al2023
 WORKDIR /usr/src/ab2d-worker
 COPY target/worker-*-SNAPSHOT-exe.jar /usr/src/ab2d-worker/worker.jar
 COPY target/datadog/dd-java-agent.jar /usr/src/ab2d-worker/datadog/dd-java-agent.jar
