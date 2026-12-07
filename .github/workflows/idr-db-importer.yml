@@ -38,26 +38,26 @@ on:
         type: string
         required: false
         default: ""
-    workflow_call:
-      inputs:
-        environment:
-          description: "Environment to deploy"
-          type: choice
-          required: true
-          options:
-            - dev
-            - test
-            - sandbox
-            - prod
-        apply:
-          description: "Run tofu apply"
-          type: boolean
-          required: false
-          default: false
-        image_tag:
-          description: "IDR DB importer image tag"
-          type: string
-          required: true
+  workflow_call:
+    inputs:
+      environment:
+        description: "Environment to deploy"
+        type: choice
+        required: true
+        options:
+          - dev
+          - test
+          - sandbox
+          - prod
+      apply:
+        description: "Run tofu apply"
+        type: boolean
+        required: false
+        default: false
+      image_tag:
+        description: "IDR DB importer image tag"
+        type: string
+        required: true
 
 concurrency:
   group: tofu-idr-db-importer-plan-or-apply
