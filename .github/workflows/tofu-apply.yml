@@ -24,10 +24,6 @@ on:
         description: ECR image tag for idr-db-importer service - optional, but must be provided to run tofu plan
         default: ""
         type: string
-      skip_idr_db_importer:
-        description: Skip the idr-db-importer step
-        default: false
-        type: boolean
       worker_image_tag:
         description: ECR image tag for worker service
         default: ""
@@ -63,10 +59,6 @@ on:
         description: ECR image tag for idr-db-importer service - optional, but must be provided to run tofu plan
         default: ""
         type: string
-      skip_idr_db_importer:
-        description: Skip the idr-db-importer step
-        default: false
-        type: boolean
       worker_image_tag:
         description: ECR image tag for worker service
         default: ""
@@ -151,7 +143,7 @@ jobs:
           tofu plan ${{ inputs.api_image_tag != '' && format('{0}{1}', '-var=api_service_image_tag=', inputs.api_image_tag) || '-var=api_service_image_tag="$ACTIVE_IMAGE_TAG"' }} -out=tfplan
           tofu apply -input=false tfplan
       - name: tofu plan - idr-db-importer
-        if: ${{ !inputs.skip_idr_db_importer && inputs.idr_db_importer_image_tag != '' }}
+        if: ${{ inputs.idr_db_importer_image_tag != '' }}
         uses: ./.github/workflows/idr-db-importer.yml
         with:
           environment: ${{ inputs.environment }}
