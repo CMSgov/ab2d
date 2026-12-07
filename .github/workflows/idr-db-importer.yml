@@ -50,14 +50,15 @@ on:
             - sandbox
             - prod
         apply:
-          description: "Run tofu apply (unchecked = plan only)"
+          description: "Run tofu apply"
           type: boolean
           required: false
           default: false
         image_tag:
+          description: "IDR DB importer image tag"
           type: string
           required: true
-      
+
 concurrency:
   group: tofu-idr-db-importer-plan-or-apply
 
