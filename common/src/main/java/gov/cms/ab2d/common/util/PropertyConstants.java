@@ -70,4 +70,7 @@ public final class PropertyConstants {
     public static final String PAUSE_RESUME_COPY_FORWARD_ENABLED =
             "pause-resume.copy-forward-enabled";
 
+    // newbe feature flag
+    public static final String NEWBE_ENABLED = "newbe";
+
 }
