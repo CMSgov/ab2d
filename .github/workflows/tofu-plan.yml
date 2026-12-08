@@ -156,8 +156,7 @@ jobs:
             echo "::error::No previously merged image found for idr-db-importer-main-* in this account's ECR repo."
             exit 1
           fi
-          tofu plan ${{ inputs.idr_db_importer_image_tag != '' && format('{0}{1}', '-var=image_tag=', inputs.idr_db_importer_image_tag) || '-var=image_tag="$ACTIVE_IMAGE_TAG"' }} -out=tfplan
-          tofu apply -input=false tfplan
+          tofu plan ${{ inputs.idr_db_importer_image_tag != '' && format('{0}{1}', '-var=image_tag=', inputs.idr_db_importer_image_tag) || '-var=image_tag="$ACTIVE_IMAGE_TAG"' }}
       - name: tofu plan - lambda
         if: ${{ inputs.lambda_version != '' }}
         working-directory: ops/services/30-lambda/
