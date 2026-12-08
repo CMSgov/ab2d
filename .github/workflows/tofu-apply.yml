@@ -21,7 +21,7 @@ on:
         default: ""
         type: string
       idr_db_importer_image_tag:
-        description: ECR image tag for idr-db-importer service - optional, but must be provided to run tofu plan
+        description: ECR image tag for idr-db-importer service
         default: ""
         type: string
       worker_image_tag:
@@ -56,7 +56,7 @@ on:
         default: ""
         type: string
       idr_db_importer_image_tag:
-        description: ECR image tag for idr-db-importer service - optional, but must be provided to run tofu plan
+        description: ECR image tag for idr-db-importer service
         default: ""
         type: string
       worker_image_tag:
