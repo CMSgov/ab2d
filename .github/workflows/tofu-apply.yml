@@ -21,13 +21,9 @@ on:
         default: ""
         type: string
       idr_db_importer_image_tag:
-        description: ECR image tag for idr-db-importer service - temporarily ignored for production environment
+        description: ECR image tag for idr-db-importer service
         default: ""
         type: string
-      skip_idr_db_importer:
-        description: Skip the idr-db-importer step
-        default: false
-        type: boolean
       worker_image_tag:
         description: ECR image tag for worker service
         default: ""
@@ -60,13 +56,9 @@ on:
         default: ""
         type: string
       idr_db_importer_image_tag:
-        description: ECR image tag for idr-db-importer service - temporarily ignored for production environment
+        description: ECR image tag for idr-db-importer service
         default: ""
         type: string
-      skip_idr_db_importer:
-        description: Skip the idr-db-importer step
-        default: false
-        type: boolean
       worker_image_tag:
         description: ECR image tag for worker service
         default: ""
@@ -115,7 +107,7 @@ jobs:
           tofu init -var=parent_env=$ENV -reconfigure
           tofu workspace select -var=parent_env=$ENV -or-create=true $ENV
           tofu plan -out=tfplan
-          tofu apply -input=false tfplan 
+          tofu apply -input=false tfplan
       - name: tofu apply - core
         working-directory: ops/services/10-core/
         run: |
@@ -151,13 +143,25 @@ jobs:
           tofu plan ${{ inputs.api_image_tag != '' && format('{0}{1}', '-var=api_service_image_tag=', inputs.api_image_tag) || '-var=api_service_image_tag="$ACTIVE_IMAGE_TAG"' }} -out=tfplan
           tofu apply -input=false tfplan
       - name: tofu plan - idr-db-importer
-        if: ${{ inputs.environment != 'prod' && !inputs.skip_idr_db_importer }}
         working-directory: ops/services/30-idr-db-importer/
         run: |
           tofu init -var=parent_env=$ENV -reconfigure
           tofu workspace select -var=parent_env=$ENV -or-create=true $ENV
-          export ACTIVE_TASK_ARN=$(aws ecs list-tasks --cluster ab2d-$ENV --service ab2d-$ENV-idr-db-importer --query 'taskArns[0]' --output text)
-          export ACTIVE_IMAGE_TAG=$(aws ecs describe-tasks --cluster ab2d-$ENV --tasks $ACTIVE_TASK_ARN --query "tasks[].containers[?name != 'datadog-agent'].image" --output text | cut -d ':' -f 2)
+          ACTIVE_IMAGE_TAG=$(aws ecr describe-images \
+            --repository-name ab2d-idr-db-importer \
+            --output json \
+            | jq -r '
+                .imageDetails
+                | map(select(.imageTags != null and any(.imageTags[]; startswith("idr-db-importer-main-"))))
+                | sort_by(.imagePushedAt)
+                | last
+                | .imageTags[]
+                | select(startswith("idr-db-importer-main-"))
+              ')
+          if [ -z "$ACTIVE_IMAGE_TAG" ] || [ "$ACTIVE_IMAGE_TAG" == "null" ]; then
+            echo "::error::No previously merged image found for idr-db-importer-main-* in this account's ECR repo."
+            exit 1
+          fi
           tofu plan ${{ inputs.idr_db_importer_image_tag != '' && format('{0}{1}', '-var=image_tag=', inputs.idr_db_importer_image_tag) || '-var=image_tag="$ACTIVE_IMAGE_TAG"' }} -out=tfplan
           tofu apply -input=false tfplan
       - name: tofu apply - lambda
