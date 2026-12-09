@@ -56,8 +56,8 @@ class BasisFieldCoverageTest {
 
     /** Synthetic sandbox benes are -700000000001 to -700000000999 */
     private static final long FIRST_CANDIDATE = -700000000001L;
-    private static final int MAX_CANDIDATES = 150;
-    private static final int CLAIMS_PER_TYPE = 2;
+    private static final int MAX_CANDIDATES = 300;
+    private static final int CLAIMS_PER_TYPE = 5;
 
     private static final String PROFILE = "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit-";
     private static final String BASIS_PROFILES = String.join(",",
