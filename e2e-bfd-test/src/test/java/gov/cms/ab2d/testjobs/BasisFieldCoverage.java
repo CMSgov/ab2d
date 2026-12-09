@@ -144,7 +144,7 @@ public class BasisFieldCoverage {
                 }
 
                 if (isAuthorized && matched.stream().anyMatch(BasisFieldCoverage::hasValue)) {
-                    matchedTypes.computeIfAbsent(field.name(), k -> new TreeSet<>()).add(type);
+                    matchedTypes.computeIfAbsent(field.name(), _ -> new TreeSet<>()).add(type);
                 }
             }
 
@@ -152,7 +152,7 @@ public class BasisFieldCoverage {
             // walk the leaves, check if the fields are authorized
             // note that data associated with each leaf (owners/unit/key) are considered authorized as well
             // sort of complicated so here's an example:
-            /**
+            /*
              * Following element is in the eob:
              *
              * supportingInfo[0]                          ← owner
@@ -197,16 +197,16 @@ public class BasisFieldCoverage {
             Map<Base, List<Leaf>> uncovered = new IdentityHashMap<>();
             for (Leaf leaf : uncoveredLeaves) {
                 if (!(leaf.key() && reportedOwners.contains(leaf.owner()))) {
-                    uncovered.computeIfAbsent(leaf.unit(), k -> new ArrayList<>()).add(leaf);
+                    uncovered.computeIfAbsent(leaf.unit(), _ -> new ArrayList<>()).add(leaf);
                 }
             }
             for (List<Leaf> unit : uncovered.values()) {
-                Leaf first = unit.get(0);
+                Leaf first = unit.getFirst();
                 String kind = unit.stream().anyMatch(l -> otherTypes.contains(l.value()))
                         ? "Authorized for other claim types only" : "Not in dictionary";
                 Leaf sample = unit.stream().filter(l -> l.path().endsWith(".code") || l.path().endsWith(".value"))
                         .findFirst().orElse(first);
-                overshare.computeIfAbsent(first.unitPath() + "\u0000" + kind, k -> new OverAcc(first.unitPath(), kind))
+                overshare.computeIfAbsent(first.unitPath() + "\u0000" + kind, _ -> new OverAcc(first.unitPath(), kind))
                         .add(type, sample.value().primitiveValue());
             }
         }
@@ -218,7 +218,7 @@ public class BasisFieldCoverage {
                     .filter(t -> !matchedTypes.getOrDefault(field.name(), Set.of()).contains(t))
                     .collect(Collectors.toCollection(TreeSet::new));
             if (!missing.isEmpty()) {
-                undershare.computeIfAbsent(field.name(), k -> new TreeSet<>()).addAll(missing);
+                undershare.computeIfAbsent(field.name(), _ -> new TreeSet<>()).addAll(missing);
             }
         }
 
@@ -298,7 +298,7 @@ public class BasisFieldCoverage {
     }
 
     private static String firstCode(List<Coding> codings) {
-        return codings.isEmpty() ? null : codings.get(0).getCode();
+        return codings.isEmpty() ? null : codings.getFirst().getCode();
     }
 
     private static List<String> splitCsv(String line) {
