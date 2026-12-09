@@ -1,5 +1,5 @@
 name: basis field coverage
-run-name: basis field coverage ${{ inputs.environment }}
+run-name: basis field coverage ${{ (inputs.environment || 'test') }}
 
 on:
   workflow_dispatch:
@@ -13,19 +13,24 @@ on:
           - test
           - sandbox
         default: test
+  # TEMP: for testing. don't forget to change the inputs change as well 0.0
+  pull_request:
+    paths:
+      - .github/workflows/basis-field-coverage.yml
+      - e2e-bfd-test/**
 
 jobs:
   check:
     permissions:
       contents: read
       id-token: write
-    runs-on: codebuild-ab2d-${{ contains(fromJSON('["dev", "test"]'), inputs.environment) && 'non-prod' || 'prod'}}-${{github.run_id}}-${{github.run_attempt}}
+    runs-on: codebuild-ab2d-${{ contains(fromJSON('["dev", "test"]'), (inputs.environment || 'test')) && 'non-prod' || 'prod'}}-${{github.run_id}}-${{github.run_attempt}}
     timeout-minutes: 30
     env:
       AB2D_BFD_KEYSTORE_LOCATION: "${{ github.workspace }}/opt/ab2d/ab2d_bfd_keystore"
       ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
-      AWS_ACCOUNT: ${{ inputs.environment == 'sandbox' && secrets.PROD_ACCOUNT || secrets.NON_PROD_ACCOUNT }}
-      AB2D_ENV: ${{ inputs.environment }}
+      AWS_ACCOUNT: ${{ (inputs.environment || 'test') == 'sandbox' && secrets.PROD_ACCOUNT || secrets.NON_PROD_ACCOUNT }}
+      AB2D_ENV: ${{ (inputs.environment || 'test') }}
 
     steps:
       - name: Assume AWS role
