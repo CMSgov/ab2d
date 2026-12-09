@@ -61,5 +61,24 @@
             <artifactId>hapi-fhir-client</artifactId>
             <version>${hapi.version}</version>
         </dependency>
+        <!-- HAPI's fhirpath engine needs a cache provider-->
+        <dependency>
+            <groupId>ca.uhn.hapi.fhir</groupId>
+            <artifactId>hapi-fhir-caching-caffeine</artifactId>
+            <version>${hapi.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ca.uhn.hapi.fhir</groupId>
+            <artifactId>hapi-fhir-validation-resources-r4</artifactId>
+            <version>${hapi.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.fhir</groupId>
+            <artifactId>ucum</artifactId>
+            <version>1.0.9</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

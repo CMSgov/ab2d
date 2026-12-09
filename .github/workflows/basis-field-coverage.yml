@@ -1,0 +1,61 @@
+name: basis field coverage
+run-name: basis field coverage ${{ inputs.environment }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: AB2D environment
+        required: true
+        type: choice
+        options:
+          - dev
+          - test
+          - sandbox
+        default: test
+
+jobs:
+  check:
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: codebuild-ab2d-${{ contains(fromJSON('["dev", "test"]'), inputs.environment) && 'non-prod' || 'prod'}}-${{github.run_id}}-${{github.run_attempt}}
+    timeout-minutes: 30
+    env:
+      AB2D_BFD_KEYSTORE_LOCATION: "${{ github.workspace }}/opt/ab2d/ab2d_bfd_keystore"
+      ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
+      AWS_ACCOUNT: ${{ inputs.environment == 'sandbox' && secrets.PROD_ACCOUNT || secrets.NON_PROD_ACCOUNT }}
+      AB2D_ENV: ${{ inputs.environment }}
+
+    steps:
+      - name: Assume AWS role
+        uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6.1.0
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT }}:role/delegatedadmin/developer/ab2d-${{ env.AB2D_ENV }}-github-actions
+
+      - name: Checkout Code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.3.0
+
+      - name: Setup Java
+        uses: ./.github/actions/setup-java
+
+      - name: Set env vars from AWS params
+        uses: cmsgov/cdap/actions/aws-params-env-action@main
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        with:
+          params: |
+            ARTIFACTORY_URL=/artifactory/url
+            ARTIFACTORY_USER=/artifactory/user
+            ARTIFACTORY_PASSWORD=/artifactory/password
+            AB2D_BFD_KEYSTORE_PASSWORD=/ab2d/${{ env.AB2D_ENV }}/worker/sensitive/bfd_keystore_password
+            AB2D_BFD_KEYSTORE_BASE64=/ab2d/${{ env.AB2D_ENV }}/worker/sensitive/bfd_keystore_base64
+            AB2D_BFD_V3_TRUSTSTORE_CERT=/ab2d/${{ env.AB2D_ENV }}/worker/nonsensitive/bfd_v3_truststore_cert
+            AB2D_BFD_TRUSTSTORE_CERT=/ab2d/${{ env.AB2D_ENV }}/worker/nonsensitive/bfd_truststore_cert
+
+      - name: Check Basis EOBs against the v3 data dictionary
+        env:
+          AB2D_BFD_URL_V3: 'https://sandbox.fhirv3.bfd.cmscloud.local'
+        run: |
+          mvn test -s settings.xml -Dcheckstyle.skip -pl e2e-bfd-test -am -Dtest=BasisFieldCoverageTest -DfailIfNoTests=false -Dsurefire.failIfNoSpecifiedTests=false -Dusername=$ARTIFACTORY_USER -Dpassword=$ARTIFACTORY_PASSWORD -Drepository_url=$ARTIFACTORY_URL --no-transfer-progress
