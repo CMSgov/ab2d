@@ -18,6 +18,7 @@ import static gov.cms.ab2d.filter.ExplanationOfBenefitTrimmerR4.ANESTHESIA_UNIT_
 import static gov.cms.ab2d.filter.ExplanationOfBenefitTrimmerR4.NL_RECORD_IDENTIFICATION;
 import static gov.cms.ab2d.filter.ExplanationOfBenefitTrimmerR4.PRICING_STATE;
 import static gov.cms.ab2d.filter.ExplanationOfBenefitTrimmerR4.SUPPLIER_TYPE;
+import static gov.cms.ab2d.filter.ExplanationOfBenefitTrimmerR4V3.PARTICIPATING_CODE;
 import static org.hl7.fhir.r4.model.ExplanationOfBenefit.RemittanceOutcome.COMPLETE;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -460,9 +461,9 @@ class ExplanationOfBenefitTrimmerR4V3Test {
         List<Extension> itemExtensions = item.getExtension();
         assertNotNull(itemExtensions);
 
-        assertTrue(itemExtensions.size() <= 3);
+        assertTrue(itemExtensions.size() <= 4);
         List<String> urls = itemExtensions.stream().map(Extension::getUrl).toList();
-        List<String> validUrls = List.of(PRICING_STATE, ANESTHESIA_UNIT_COUNT, SUPPLIER_TYPE);
+        List<String> validUrls = List.of(PRICING_STATE, ANESTHESIA_UNIT_COUNT, SUPPLIER_TYPE, PARTICIPATING_CODE);
         for (String url : urls) {
             assertTrue(validUrls.contains(url));
             System.out.println(eob.getId() + " Item Extension Found: " + url);
@@ -477,7 +478,6 @@ class ExplanationOfBenefitTrimmerR4V3Test {
         }
 
         List<ExplanationOfBenefit.SupportingInformationComponent> suppInfoComps = eob.getSupportingInfo();
-        assertTrue(suppInfoComps.size() <= 2);
         for (ExplanationOfBenefit.SupportingInformationComponent component : suppInfoComps) {
             if (component.hasCategory()
                     && component.getCategory().hasCoding()
@@ -488,6 +488,15 @@ class ExplanationOfBenefitTrimmerR4V3Test {
                 assertTrue(component.getCode().hasCoding());
                 assertEquals(DRG_SYSTEM, component.getCode().getCodingFirstRep().getSystem());
                 System.out.println(eob.getId() + " Supporting Info Found: " + component.getCode().getCodingFirstRep().getSystem());
+            }
+
+            boolean typeOfBill = component.getCategory().getCoding().stream()
+                    .anyMatch(c -> SUPPORTING_INFO_SYSTEM.equals(c.getSystem()) && "typeofbill".equals(c.getCode()));
+            if (typeOfBill) {
+                for (Coding c : component.getCode().getCoding()) {
+                    assertEquals("https://bluebutton.cms.gov/fhir/CodeSystem/CLM-BILL-FAC-TYPE-CD", c.getSystem(),
+                            "only the facility type coding should remain on the type of bill entry");
+                }
             }
         }
 
@@ -505,6 +514,93 @@ class ExplanationOfBenefitTrimmerR4V3Test {
         return "inPlace".equals(name)
                 ? ExplanationOfBenefitTrimmerR4V3::getBenefitInPlace
                 : ExplanationOfBenefitTrimmerR4V3::getBenefit;
+    }
+
+    // Provider Participating Indicator Code rides on item.extension and must be kept. The tax number
+    // on the same line item is not something we report, so make sure it is still dropped.
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"copy", "inPlace"})
+    void providerParticipatingIndicatorKeptOnItem(String trimmerName) {
+        IBaseResource eob = EOBLoadUtilities.getR4EOBFromFileInClassPath(MCS_EOB);
+        ExplanationOfBenefit result = (ExplanationOfBenefit) trimmer(trimmerName).apply(eob);
+
+        List<String> itemExtUrls = result.getItem().get(0).getExtension().stream()
+                .map(Extension::getUrl).toList();
+        assertAll("item extensions",
+                () -> assertTrue(itemExtUrls.contains(PARTICIPATING_CODE)),
+                () -> assertTrue(itemExtUrls.contains("https://bluebutton.cms.gov/fhir/StructureDefinition/CLM-PRVDR-TYPE-CD")),
+                () -> assertFalse(itemExtUrls.contains("https://bluebutton.cms.gov/fhir/StructureDefinition/CLM-PRVDR-TAX-NUM"),
+                        "provider tax number must not be shared")
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"copy", "inPlace"})
+    void claimQueryCodeKept(String trimmerName) {
+        IBaseResource eob = EOBLoadUtilities.getR4EOBFromFileInClassPath(MCS_EOB);
+        ExplanationOfBenefit result = (ExplanationOfBenefit) trimmer(trimmerName).apply(eob);
+
+        List<String> queryCodes = result.getSupportingInfo().stream()
+                .filter(ExplanationOfBenefit.SupportingInformationComponent::hasCode)
+                .flatMap(si -> si.getCode().getCoding().stream())
+                .filter(c -> "https://bluebutton.cms.gov/fhir/CodeSystem/CLM-QUERY-CD".equals(c.getSystem()))
+                .map(Coding::getCode)
+                .toList();
+        assertEquals(List.of("3"), queryCodes);
+    }
+
+    // Keep the type of bill entry for the Claim Facility Type Code, but the entry also carries the
+    // NUBC code plus the classification and frequency codings, which we do not report.
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"copy", "inPlace"})
+    void facilityTypeKeptAndOtherBillCodingsDropped(String trimmerName) {
+        IBaseResource eob = EOBLoadUtilities.getR4EOBFromFileInClassPath(MCS_EOB);
+        ExplanationOfBenefit result = (ExplanationOfBenefit) trimmer(trimmerName).apply(eob);
+
+        ExplanationOfBenefit.SupportingInformationComponent typeOfBill = result.getSupportingInfo().stream()
+                .filter(si -> si.getCategory().getCoding().stream()
+                        .anyMatch(c -> "http://hl7.org/fhir/us/carin-bb/CodeSystem/C4BBSupportingInfoType".equals(c.getSystem())
+                                && "typeofbill".equals(c.getCode())))
+                .findFirst().orElse(null);
+        assertNotNull(typeOfBill, "type of bill entry should be kept");
+
+        List<String> systems = typeOfBill.getCode().getCoding().stream().map(Coding::getSystem).toList();
+        assertAll("only the facility type coding is kept",
+                () -> assertEquals(List.of("https://bluebutton.cms.gov/fhir/CodeSystem/CLM-BILL-FAC-TYPE-CD"), systems),
+                () -> assertEquals("1", typeOfBill.getCode().getCodingFirstRep().getCode())
+        );
+    }
+
+    // We report the billing provider's zip code, but the contained resource it rides on also carries
+    // the tax number, OSCAR/CCN, NPI and name, none of which we share.
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"copy", "inPlace"})
+    void billingProviderZipKeptEverythingElseDropped(String trimmerName) {
+        ExplanationOfBenefit eob = new ExplanationOfBenefit();
+        eob.setPatient(new Reference("Patient/1234"));
+        eob.setProvider(new Reference("#billing-org"));
+        Organization org = new Organization();
+        org.setId("billing-org");
+        org.setName("ACME BILLING");
+        org.addIdentifier().setSystem("http://hl7.org/fhir/sid/us-npi").setValue("1234567890");
+        org.addIdentifier().setSystem("urn:oid:2.16.840.1.113883.4.4").setValue("99-9999999"); // tax number
+        org.addIdentifier().setSystem("http://terminology.hl7.org/NamingSystem/CCN").setValue("123456"); // OSCAR
+        org.addAddress(new Address().setPostalCode("21244").setCity("Baltimore").setState("MD"));
+        eob.setContained(new ArrayList<>(List.of(org)));
+        eob.setItem(new ArrayList<>(List.of(new ExplanationOfBenefit.ItemComponent().setSequence(1))));
+
+        ExplanationOfBenefit result = (ExplanationOfBenefit) trimmer(trimmerName).apply(eob);
+
+        Organization kept = (Organization) result.getContained().stream()
+                .filter(r -> "billing-org".equals(r.getIdPart()))
+                .findFirst().orElse(null);
+        assertNotNull(kept, "billing provider contained resource should be kept");
+        assertAll("billing provider trimmed to zip only",
+                () -> assertEquals("21244", kept.getAddressFirstRep().getPostalCode()),
+                () -> assertEquals(0, kept.getIdentifier().size(), "tax number / OSCAR / NPI must not be shared"),
+                () -> assertFalse(kept.hasName(), "provider name must not be shared"),
+                () -> assertFalse(kept.getAddressFirstRep().hasCity(), "only the zip code, not the full address")
+        );
     }
 
     @ParameterizedTest(name = "{0}")

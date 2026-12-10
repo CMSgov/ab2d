@@ -43,6 +43,8 @@ import java.util.stream.Collectors;
  * . use (new for R4)
  * . Near Line Record Identification Code (in extension)
  * . CLIA Lab Number
+ * . supportingInfo: Near Line Record, DRG, Type of Bill (facility type coding only), Claim Query Code
+ * . billing provider zip code (address.postalCode on the provider's contained resource)
  * <p>
  * Items not kept:
  * . extension (inherited)
@@ -100,7 +102,8 @@ import java.util.stream.Collectors;
  * . extension
  * Anesthesia Unit Count
  * Pricing State Code
- * Supplier Type Code
+ * Supplier Type Code / Provider Type Code
+ * Provider Participating Indicator Code
  * . detail
  * <p>
  * Items not kept:
@@ -131,10 +134,16 @@ public class ExplanationOfBenefitTrimmerR4V3 {
 
     public static final String SUPPLIER_TYPE = "https://bluebutton.cms.gov/fhir/StructureDefinition/CLM-PRVDR-TYPE-CD";
 
+    public static final String PARTICIPATING_CODE = "https://bluebutton.cms.gov/fhir/StructureDefinition/CLM-RNDRG-PRVDR-PRTCPTG-CD";
+
     public static final String NL_RECORD_IDENTIFICATION = "https://bluebutton.cms.gov/fhir/CodeSystem/CLM-NRLN-RIC-CD";
 
     public static final String C4BB_SUPPORTING_INFO_TYPE_SYSTEM = "http://hl7.org/fhir/us/carin-bb/CodeSystem/C4BBSupportingInfoType";
     public static final String MS_DRG_SYSTEM = "https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/AcuteInpatientPPS/MS-DRG-Classifications-and-Software";
+
+    public static final String TYPE_OF_BILL_CATEGORY = "typeofbill";
+    public static final String FACILITY_TYPE = "https://bluebutton.cms.gov/fhir/CodeSystem/CLM-BILL-FAC-TYPE-CD";
+    public static final String CLM_QUERY_CODE_SYSTEM = "https://bluebutton.cms.gov/fhir/CodeSystem/CLM-QUERY-CD";
 
     private static final String NPI_SYSTEM = "http://hl7.org/fhir/sid/us-npi";
 
@@ -242,12 +251,29 @@ public class ExplanationOfBenefitTrimmerR4V3 {
             }
         }
 
+        // Keep the billing provider's contained resource for its zip code (address.postalCode)
+        String billingProviderId = billingProviderId(benefit);
+        if (billingProviderId != null) {
+            Resource billingProvider = containedById.get(billingProviderId);
+            if (billingProvider instanceof Organization || billingProvider instanceof Practitioner) {
+                containedToKeep.add(billingProvider);
+            }
+        }
+
         // Prune the original lists in place -- no new collections allocated
         benefit.getContained().removeIf(r -> !containedToKeep.contains(r));
-        benefit.getContained().replaceAll(r -> r instanceof Observation obs ? trimCliaObservation(obs) : r);
+        benefit.getContained().replaceAll(r -> {
+            if (r instanceof Observation obs) return trimCliaObservation(obs);
+            if (billingProviderId != null && billingProviderId.equals(r.getIdPart())) return trimBillingProvider(r);
+            return r;
+        });
         benefit.getCareTeam().removeIf(ct -> !matchesRoleCode(ct));
         benefit.getSupportingInfo().removeIf(si ->
-                !(matchesNlRecord(si) || matchesDrg(si) || cliaSupportingInfo.contains(si)));
+                !(matchesNlRecord(si) || matchesDrg(si) || matchesTypeOfBill(si) || matchesQueryCode(si)
+                        || cliaSupportingInfo.contains(si)));
+        benefit.getSupportingInfo().forEach(si -> {
+            if (matchesTypeOfBill(si)) trimTypeOfBill(si);
+        });
         trimInsuranceInPlace(benefit);
 
         for (String element : REMOVABLE_ELEMENTS) {
@@ -395,7 +421,12 @@ public class ExplanationOfBenefitTrimmerR4V3 {
         List<ExplanationOfBenefit.SupportingInformationComponent> supportingInfo = new ArrayList<>();
         // Keep the original ordering so the output matches the in-place trimmer
         for (ExplanationOfBenefit.SupportingInformationComponent si : benefit.getSupportingInfo()) {
-            if (matchesNlRecord(si) || matchesDrg(si) || cliaSupportingInfo.contains(si)) {
+            if (matchesTypeOfBill(si)) {
+                // Copy before trimming so we don't mutate the source entry's codings
+                ExplanationOfBenefit.SupportingInformationComponent typeOfBill = si.copy();
+                trimTypeOfBill(typeOfBill);
+                supportingInfo.add(typeOfBill);
+            } else if (matchesNlRecord(si) || matchesDrg(si) || matchesQueryCode(si) || cliaSupportingInfo.contains(si)) {
                 supportingInfo.add(si);
             }
         }
@@ -407,9 +438,12 @@ public class ExplanationOfBenefitTrimmerR4V3 {
         if (benefit.hasProvider()) {
             copy.setProvider(benefit.getProvider().copy());
 
-            // Also copy referenced contained Organization if present
+            // Keep the billing provider's zip code (address.postalCode) and trim the rest of the
+            // referenced contained resource so the tax number and other ids are not shared. Added to
+            // the local contained list so the setContained() below does not clobber it.
             getProviderContainedResource(benefit)
-                    .ifPresent(org -> copy.getContained().add(org.copy()));
+                    .map(ExplanationOfBenefitTrimmerR4V3::trimBillingProvider)
+                    .ifPresent(contained::add);
         }
 
         List<ExplanationOfBenefit.CareTeamComponent> newCars = getCareTeamsByRoleCodes(benefit, roleCodes);
@@ -503,6 +537,37 @@ public class ExplanationOfBenefitTrimmerR4V3 {
             if (c != null && MS_DRG_SYSTEM.equals(c.getSystem()) && c.hasCode()) return true;
         }
         return false;
+    }
+
+    // Type of Bill slice (category C4BBSupportingInfoType|typeofbill). We only report the
+    // Claim Facility Type Code off this entry, so the other codings get trimmed off separately.
+    private static boolean matchesTypeOfBill(ExplanationOfBenefit.SupportingInformationComponent si) {
+        CodeableConcept category = si.getCategory();
+        if (category == null) return false;
+        for (Coding c : category.getCoding()) {
+            if (c != null && C4BB_SUPPORTING_INFO_TYPE_SYSTEM.equals(c.getSystem())
+                    && TYPE_OF_BILL_CATEGORY.equals(c.getCode())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Claim Query Code slice, identified by its code system.
+    private static boolean matchesQueryCode(ExplanationOfBenefit.SupportingInformationComponent si) {
+        CodeableConcept code = si.getCode();
+        if (code == null) return false;
+        for (Coding c : code.getCoding()) {
+            if (c != null && CLM_QUERY_CODE_SYSTEM.equalsIgnoreCase(c.getSystem())) return true;
+        }
+        return false;
+    }
+
+    // Drop everything but the facility type coding.
+    private static void trimTypeOfBill(ExplanationOfBenefit.SupportingInformationComponent si) {
+        if (si.getCode() != null) {
+            si.getCode().getCoding().removeIf(c -> !FACILITY_TYPE.equals(c.getSystem()));
+        }
     }
 
     /**
@@ -649,6 +714,48 @@ public class ExplanationOfBenefitTrimmerR4V3 {
                 .findFirst();
     }
 
+    // The id of the contained resource the top-level provider points at, or null when there is none
+    private static String billingProviderId(ExplanationOfBenefit benefit) {
+        if (!benefit.hasProvider() || !benefit.getProvider().hasReference()) {
+            return null;
+        }
+        String ref = benefit.getProvider().getReference();
+        return ref.startsWith("#") ? ref.substring(1) : ref;
+    }
+
+    /**
+     * Build a minimal copy of the billing provider's contained resource keeping only the id (so the
+     * provider reference still resolves) and the zip code (address.postalCode). Everything else the
+     * resource carries -- tax number, OSCAR/CCN, NPI, name -- is dropped. Returns null for any
+     * resource type we don't expect here so nothing unrecognized gets shared.
+     */
+    private static Resource trimBillingProvider(Resource source) {
+        String postalCode = billingProviderPostalCode(source);
+        if (source instanceof Organization) {
+            Organization trimmed = new Organization();
+            trimmed.setId(source.getIdPart());
+            if (postalCode != null) trimmed.addAddress(new Address().setPostalCode(postalCode));
+            return trimmed;
+        }
+        if (source instanceof Practitioner) {
+            Practitioner trimmed = new Practitioner();
+            trimmed.setId(source.getIdPart());
+            if (postalCode != null) trimmed.addAddress(new Address().setPostalCode(postalCode));
+            return trimmed;
+        }
+        return null;
+    }
+
+    private static String billingProviderPostalCode(Resource source) {
+        if (source instanceof Organization o && o.hasAddress()) {
+            return o.getAddressFirstRep().getPostalCode();
+        }
+        if (source instanceof Practitioner p && p.hasAddress()) {
+            return p.getAddressFirstRep().getPostalCode();
+        }
+        return null;
+    }
+
     private static List<ExplanationOfBenefit.InsuranceComponent> copyInsuranceWithFocalAndCoverage(ExplanationOfBenefit benefit) {
         List<ExplanationOfBenefit.InsuranceComponent> result = new ArrayList<>();
 
@@ -697,7 +804,7 @@ public class ExplanationOfBenefitTrimmerR4V3 {
 
         // Get the extensions we want to keep
         component.setExtension(findExtensions(component.getExtension(),
-                ANESTHESIA_UNIT_COUNT, PRICING_STATE, SUPPLIER_TYPE));
+                ANESTHESIA_UNIT_COUNT, PRICING_STATE, SUPPLIER_TYPE, PARTICIPATING_CODE));
 
         component.setRevenue(null);
         component.setCategory(null);
