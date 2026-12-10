@@ -7,7 +7,6 @@ import gov.cms.ab2d.bfd.client.BFDClient;
 import gov.cms.ab2d.bfd.client.BfdClientVersions;
 import gov.cms.ab2d.common.util.AB2DPostgresqlContainer;
 import gov.cms.ab2d.fhir.FhirVersion;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.HttpClient;
 import org.apache.http.client.methods.CloseableHttpResponse;
@@ -29,9 +28,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,19 +43,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Tests BFD basis profile eobs against v3 data dictionary
  * The report contains the overshared/undershared values. It's possible that structural elements show up as
  * overshared even though they're technically fine by default.
- * Can take bene ids to hardcode its test set, but otherwise it just searches over sandbox bene id range
+ * Benes are found by searching the sandbox bene id range in order, so the same benes are used while sandbox data
+ * stays the same.
  */
-@Slf4j
 @SpringBootTest(properties = "spring.profiles.active=prod")
 @ComponentScan(basePackages = {"gov.cms.ab2d.bfd.client"})
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
 @Tag("e2e-bfd-test")
 class BasisFieldCoverageTest {
-
-    /** Add to this list if we want specific bene ids
-     * the pro is that it makes the test repeatable/consistent, the con is that the test has to be updated if bfd is */
-    private static final List<Long> BENES = List.of();
 
     /** Synthetic sandbox benes are -700000000001 to -700000000999 */
     private static final long FIRST_CANDIDATE = -700000000001L;
@@ -88,21 +87,14 @@ class BasisFieldCoverageTest {
 
         List<Long> benes = new ArrayList<>();
         List<ExplanationOfBenefit> eobs = new ArrayList<>();
-        if (BENES.isEmpty()) {
-            findBenes(benes, eobs);
-        } else {
-            for (long bene : BENES) {
-                benes.add(bene);
-                eobs.addAll(fetchBasisEobs(bene));
-            }
-        }
+        findBenes(benes, eobs);
 
         BasisFieldCoverage.Report report = new BasisFieldCoverage(dictionary).check(eobs);
-        logReport(report, benes);
+        printReport(report, benes);
 
         List<String> missing = BasisFieldCoverage.CLAIM_TYPES.stream()
                 .filter(t -> !report.claimsByType().containsKey(t)).toList();
-        assertTrue(missing.isEmpty(), "No claims for " + missing + " (benes " + benes + "); if BENES is pinned, empty it to search again");
+        assertTrue(missing.isEmpty(), "No claims for " + missing + " (benes " + benes + ")");
     }
 
     /** searches for benes, and if they have a claim that we don't have enough of yet, keep the id */
@@ -145,14 +137,58 @@ class BasisFieldCoverageTest {
         return eobs;
     }
 
-    private static void logReport(BasisFieldCoverage.Report report, List<Long> benes) {
-        log.info("Benes: {}", benes);
-        log.info("Claims by type: {}", report.claimsByType());
-        log.info("Overshare ({}):", report.overshare().size());
-        report.overshare().forEach(o -> log.info("  {} [{}] types={} values={} sample={}",
-                o.signature(), o.kind(), o.claimTypes(), o.count(), o.sample()));
-        log.info("Undershare or path error ({}):", report.undershare().size());
-        report.undershare().forEach((field, types) -> log.info("  {} no value for {}", field, types));
-        report.pathErrors().forEach((field, error) -> log.info("Dictionary path failed to evaluate: {}: {}", field, error));
+    /** using system.out so that the table doesn't get separated into different lines */
+    private static void printReport(BasisFieldCoverage.Report report, List<Long> benes) {
+        List<List<String>> overshare = report.overshare().stream()
+                .sorted(Comparator.comparing(BasisFieldCoverage.Overshare::kind)
+                        .thenComparing(BasisFieldCoverage.Overshare::signature))
+                .map(o -> List.of(shorten(o.signature()), o.kind(), claimTypes(o.claimTypes()),
+                        String.valueOf(o.count()), String.valueOf(o.sample())))
+                .toList();
+        List<List<String>> undershare = report.undershare().entrySet().stream()
+                .map(e -> List.of(e.getKey(), claimTypes(e.getValue())))
+                .toList();
+
+        StringBuilder out = new StringBuilder("\nBasis field coverage\n");
+        out.append("Benes: ").append(benes).append('\n');
+        out.append("Claims by type: ").append(report.claimsByType()).append("\n\n");
+        out.append("Overshare (").append(overshare.size()).append(")\n");
+        out.append(table(List.of("Element", "Kind", "Claim types", "Values", "Sample"), overshare)).append('\n');
+        out.append("Undershare or path error (").append(undershare.size()).append(")\n");
+        out.append(table(List.of("Field", "No value for"), undershare));
+        report.pathErrors().forEach((field, error) ->
+                out.append("\nDictionary path failed to evaluate: ").append(field).append(": ").append(error));
+        System.out.println(out);
+    }
+
+    private static String shorten(String signature) {
+        return signature.replaceFirst("^ExplanationOfBenefit\\.", "").replace("/Coding]", "]")
+                .replaceAll("\\[[^\\]]*/([^/\\]]+)]", "[$1]");
+    }
+
+    private static String claimTypes(Set<String> types) {
+        return types.size() == BasisFieldCoverage.CLAIM_TYPES.size() ? "all" : String.join(", ", types);
+    }
+
+    private static String table(List<String> header, List<List<String>> rows) {
+        int[] widths = new int[header.size()];
+        for (List<String> row : Stream.concat(Stream.of(header), rows.stream()).toList()) {
+            for (int i = 0; i < row.size(); i++) {
+                widths[i] = Math.max(widths[i], row.get(i).length());
+            }
+        }
+        StringBuilder out = new StringBuilder();
+        appendRow(out, header, widths);
+        appendRow(out, Arrays.stream(widths).mapToObj("-"::repeat).toList(), widths);
+        rows.forEach(row -> appendRow(out, row, widths));
+        return out.toString();
+    }
+
+    private static void appendRow(StringBuilder out, List<String> row, int[] widths) {
+        StringBuilder line = new StringBuilder();
+        for (int i = 0; i < row.size(); i++) {
+            line.append(i == 0 ? "" : " | ").append(String.format("%-" + widths[i] + "s", row.get(i)));
+        }
+        out.append(line.toString().stripTrailing()).append('\n');
     }
 }

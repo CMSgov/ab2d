@@ -203,7 +203,7 @@ public class BasisFieldCoverage {
             for (List<Leaf> unit : uncovered.values()) {
                 Leaf first = unit.getFirst();
                 String kind = unit.stream().anyMatch(l -> otherTypes.contains(l.value()))
-                        ? "Authorized for other claim types only" : "Not in dictionary";
+                        ? "other claim types only" : "not in dictionary";
                 Leaf sample = unit.stream().filter(l -> l.path().endsWith(".value")).findFirst()
                         .or(() -> unit.stream().filter(l -> l.path().endsWith(".code")).findFirst())
                         .orElse(first);
