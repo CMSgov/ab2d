@@ -1,0 +1,262 @@
+field,claimTypes,fhirPath
+Admitting Diagnosis Code,"Inpatient,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Admitting Diagnosis Code Version,"Inpatient,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Attending Physician NPI,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.careTeam.where(role.coding.where(code = 'attending').exists()).provider.identifier.value
+Attending Physician UPIN,"Inpatient,Outpatient,HHA,Hospice,SNF",NOT MAPPED
+Beneficiary Id,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",Not Mapped
+Beneficiary Source Key,,ExplanationOfBenefit.patient.reference.substring(8)
+Referring Provider Id Number,Carrier,ExplanationOfBenefit.careTeam.where(role.coding.where(code = 'referring').exists()).provider.identifier.value
+Anesthesia Unit Count,Carrier,ExplanationOfBenefit.item.extension.where(url='https://bluebutton.cms.gov/fhir/StructureDefinition/CLM-LINE-ANSTHSA-UNIT-CNT').value
+CLIA Lab Number,Carrier,ExplanationOfBenefit.contained.where(id = %root.supportingInfo.valueReference.reference.substring(1)).performer.identifier.value
+Line Pricing Locality Code,Carrier,ExplanationOfBenefit.item.extension.where(url='https://bluebutton.cms.gov/fhir/StructureDefinition/CLM-PRCNG-LCLTY-CD').value.code
+Provider Type Code,Carrier,ExplanationOfBenefit.item.extension.where(url='https://bluebutton.cms.gov/fhir/StructureDefinition/CLM-PRVDR-TYPE-CD').value.code
+Claim Query Code,"Inpatient,Outpatient,SNF,HHA,Hospice",ExplanationOfBenefit.supportingInfo.where(category.coding.where(system='https://bluebutton.cms.gov/fhir/CodeSystem/Supporting-Information').exists() and category.coding.where(code='CLM_QUERY_CD').exists()).code.coding.code
+Related Diagnosis Group Code,"Inpatient,SNF",ExplanationOfBenefit.supportingInfo.where(category.coding.system='http://hl7.org/fhir/us/carin-bb/CodeSystem/C4BBSupportingInfoType' and category.coding.code='drg').code.coding.where(system='https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/AcuteInpatientPPS/MS-DRG-Classifications-and-Software').code
+External Diagnosis Code 1 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 10 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 11 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 12 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 2 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 3 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 4 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 5 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 6 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 7 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 8 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+External Diagnosis Code 9 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Claim Facility Type Code,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.supportingInfo.where(category.coding.system='http://hl7.org/fhir/us/carin-bb/CodeSystem/C4BBSupportingInfoType' and category.coding.code='typeofbill').code.coding.where(system='https://bluebutton.cms.gov/fhir/CodeSystem/CLM-BILL-FAC-TYPE-CD').code
+Claim From Date,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.billablePeriod.start
+Claim ID,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.identifier.where(type.coding.system = 'http://hl7.org/fhir/us/carin-bb/CodeSystem/C4BBIdentifierType' and type.coding.code = 'uc' ).value
+Claim Control number,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.identifier.where(system = 'https://bluebutton.cms.gov/identifiers/CLM-CNTL-NUM').value
+Claim Line Number,"Carrier,Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.item.sequence
+Diagnosis Code 1 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 10 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 11 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 12 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 13 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 14 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 15 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 16 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 17 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 18 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 19 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 2 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 20 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 21 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 22 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 23 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 24 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 25 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 3 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 4 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 5 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 6 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 7 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 8 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Diagnosis Code 9 Present On Admission,Inpatient,ExplanationOfBenefit.diagnosis.onAdmission.coding
+Through Date,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.billablePeriod.end
+Pricing State Code,DME,ExplanationOfBenefit.item.extension.where(url='https://bluebutton.cms.gov/fhir/StructureDefinition/CLM-PRCNG-LCLTY-CD').value.code
+Supplier Type Code,DME,ExplanationOfBenefit.item.extension.where(url='https://bluebutton.cms.gov/fhir/StructureDefinition/CLM-PRVDR-TYPE-CD').value.code
+Final Action,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.meta.tag.where(system='https://bluebutton.cms.gov/fhir/CodeSystem/Final-Action').code
+External Diagnosis First Code,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis First Code Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+HCPCS Code,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.item.productOrService.coding.where(system='http://www.ama-assn.org/go/cpt' or system='https://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets' or system='http://terminology.hl7.org/CodeSystem/data-absent-reason').code
+Diagnosis Code 1,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 10,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 11,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 12,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 13,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 14,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 15,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 16,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 17,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 18,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 19,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 2,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 20,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 21,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 22,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 23,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 24,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 25,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 3,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 4,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 5,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 6,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 7,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 8,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Diagnosis Code 9,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 1,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 10,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 11,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 12,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 2,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 3,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 4,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 5,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 6,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 7,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 8,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 9,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+External Diagnosis Code 1 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 10 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 11 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 12 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 2 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 3 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 4 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 5 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 6 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 7 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 8 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+External Diagnosis Code 9 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 1 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 10 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 11 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 12 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 13 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 14 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 15 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 16 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 17 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 18 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 19 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 2 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 20 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 21 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 22 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 23 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 24 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 25 Version,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 3 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 4 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 5 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 6 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 7 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 8 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Code 9 Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Procedure Code 1,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 10,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 11,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 12,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 13,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 14,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 15,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 16,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 17,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 18,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 19,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 2,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 20,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 21,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 22,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 23,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 24,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 25,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 3,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 4,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 5,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 6,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 7,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 8,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 9,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.code
+Procedure Code 1 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 10 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 11 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 12 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 13 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 14 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 15 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 16 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 17 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 18 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 19 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 2 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 20 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 21 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 22 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 23 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 24 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 25 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 3 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 4 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 5 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 6 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 7 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 8 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+Procedure Code 9 Version,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.procedure.coding.system
+First Expense Date,"Carrier,DME",ExplanationOfBenefit.item.serviced.start
+Line Item Diagnosis Code,"Carrier,DME",ExplanationOfBenefit.item.diagnosisSequence
+Last Expense Date,"Carrier,DME",ExplanationOfBenefit.item.serviced.end
+Line National Drug Code,"Carrier,DME",ExplanationOfBenefit.item.detail.productOrService.where(coding.system='http://hl7.org/fhir/sid/ndc').coding.code
+Line Number,"Carrier,DME",ExplanationOfBenefit.item.sequence
+Place Of Service Code,"Carrier,DME",ExplanationOfBenefit.item.location.coding.where(system='https://www.cms.gov/Medicare/Coding/place-of-service-codes/Place_of_Service_Code_Set').code
+Service Count,"Carrier,DME",ExplanationOfBenefit.item.quantity.value
+Claim Type Code,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.type.coding.where(system = 'https://bluebutton.cms.gov/fhir/CodeSystem/CLM-TYPE-CD').code
+Near Line Record Identification Code,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.supportingInfo.where(code.coding.system='https://bluebutton.cms.gov/fhir/CodeSystem/CLM-NRLN-RIC-CD').code.coding.code
+Operating Physician NPI,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.careTeam.where(role.coding.where(code = 'operating').exists()).provider.identifier.value
+Operating Physician UPIN,"Inpatient,Outpatient,SNF",Not Mapped
+Organization NPI,Carrier,ExplanationOfBenefit.contained.where(id = %root.provider.reference.substring(1)).identifier.where(system='http://hl7.org/fhir/sid/us-npi').value
+Other Physician NPI,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.careTeam.where(role.coding.where(code = 'otheroperating').exists()).provider.identifier.value
+Other Physician NPI,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.careTeam.where(role.coding.where(code = 'supervisor').exists()).provider.identifier.value
+Other Physician UPIN,"Inpatient,Outpatient,SNF",Not Mapped
+Procedure Code 1 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 10 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 11 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 12 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 13 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 14 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 15 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 16 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 17 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 18 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 19 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 2 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 20 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 21 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 22 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 23 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 24 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 25 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 3 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 4 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 5 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 6 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 7 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 8 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Procedure Code 9 Date,"Inpatient,Outpatient,SNF",ExplanationOfBenefit.procedure.date
+Performing Physician NPI,Carrier,ExplanationOfBenefit.careTeam.where(role.coding.where(code = 'referring').exists()).provider.identifier.value
+Performing Physician UPIN,Carrier,Not Mapped
+Principal Diagnosis Code,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Principal Diagnosis Code Version,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Diagnosis Type Code,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.diagnosis.type.coding
+Provider Participating Indicator Code,"Carrier,DME",ExplanationOfBenefit.careTeam.where(role.coding.where(code = 'rendering').exists()).provider.identifier.value
+Provider NPI,DME,ExplanationOfBenefit.contained.where(id = %root.provider.reference.substring(1)).identifier.where(system='http://hl7.org/fhir/sid/us-npi').value
+Provider Speciality Code,"Carrier,DME",ExplanationOfBenefit.careTeam.qualification.coding.where(system='https://bluebutton.cms.gov/fhir/CodeSystem/CLM-PRVDR-SPCLTY-CD').code
+Provider State Code,"Inpatient,Outpatient,HHA,Hospice,SNF",Not Mapped
+Provider State Code,"Carrier,DME",Not Mapped
+Provider Zip Code,Carrier,ExplanationOfBenefit.contained.where(id = %root.provider.reference.substring(1)).address.postalCode
+Revenue Center Date,"Outpatient,HHA,Hospice",ExplanationOfBenefit.item.servicedDate
+Revenue Center Date,"Outpatient,HHA,Hospice",ExplanationOfBenefit.item.servicedPeriod.start
+Revenue Center National Drug Code,Outpatient,ExplanationOfBenefit.item.detail.productOrService.where(coding.system='http://hl7.org/fhir/sid/ndc').coding.code
+Revenue Center National Drug Code Quantity,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.item.detail.quantity.value
+Rendering Physician NPI,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.careTeam.where(role.coding.where(code = 'rendering').exists()).provider.identifier.value
+Rendering Physician UPIN,"Inpatient,Outpatient,HHA,Hospice,SNF",Not Mapped
+Reason For Visit Diagnosis Code 1,Outpatient,ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Reason For Visit Diagnosis Code 2,Outpatient,ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Reason For Visit Diagnosis Code 3,Outpatient,ExplanationOfBenefit.diagnosis.diagnosis.coding.code
+Reason For Visit Diagnosis Code 1 Version,Outpatient,ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Reason For Visit Diagnosis Code 2 Version,Outpatient,ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+Reason For Visit Diagnosis Code 3 Version,Outpatient,ExplanationOfBenefit.diagnosis.diagnosis.coding.system
+EOB Resource ID,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.id
+Resource Type,ALL,ExplanationOfBenefit.resourceType
+EOB Resource Last Updated Date,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.meta.lastUpdated
+EOB Resource Profile,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.meta.profile
+Claim Group Id,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",Not Mapped
+Medicare Beneficiary Identifier (Current),"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.extension.where(url='http://hl7.org/fhir/StructureDefinition/elementdefinition-identifier').valueIdentifier.value
+Claim Sub Type,"Inpatient,Outpatient,HHA,Hospice,SNF",ExplanationOfBenefit.subType.coding.where(system = 'http://hl7.org/fhir/us/carin-bb/CodeSystem/C4BBInstitutionalClaimSubType').code
+Claim Effective Date,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.created
+Derived Outcome,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.outcome
+Claim Stream,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.type.coding.where(system = 'https://bluebutton.cms.gov/fhir/CodeSystem/EOB-TYPE').code
+Claim Source ID,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.meta.source
+Claim System Type,"Carrier,Inpatient,Outpatient,HHA,DME,Hospice,SNF",ExplanationOfBenefit.meta.tag.where(system='https://bluebutton.cms.gov/fhir/CodeSystem/System-Type').code
