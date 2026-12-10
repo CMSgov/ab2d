@@ -27,6 +27,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -138,7 +141,7 @@ class BasisFieldCoverageTest {
     }
 
     /** using system.out so that the table doesn't get separated into different lines */
-    private static void printReport(BasisFieldCoverage.Report report, List<Long> benes) {
+    private static void printReport(BasisFieldCoverage.Report report, List<Long> benes) throws IOException {
         List<List<String>> overshare = report.overshare().stream()
                 .sorted(Comparator.comparing(BasisFieldCoverage.Overshare::kind)
                         .thenComparing(BasisFieldCoverage.Overshare::signature))
@@ -159,6 +162,12 @@ class BasisFieldCoverageTest {
         report.pathErrors().forEach((field, error) ->
                 out.append("\nDictionary path failed to evaluate: ").append(field).append(": ").append(error));
         System.out.println(out);
+
+        // adds backticks so we get a code block for the table. Another more arduous option is to make the table markdown
+        String summary = System.getenv("GITHUB_STEP_SUMMARY");
+        if (summary != null) {
+            Files.writeString(Path.of(summary), "```\n" + out + "\n```\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        }
     }
 
     private static String shorten(String signature) {
