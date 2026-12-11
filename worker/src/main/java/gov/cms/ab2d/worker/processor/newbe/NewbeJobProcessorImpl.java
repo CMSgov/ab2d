@@ -5,12 +5,10 @@ import gov.cms.ab2d.contracts.model.ContractDTO;
 import gov.cms.ab2d.fhir.FhirVersion;
 import gov.cms.ab2d.job.model.Job;
 import gov.cms.ab2d.worker.service.ContractWorkerClient;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import static gov.cms.ab2d.common.util.PropertyConstants.NEWBE_ENABLED;
 
-@Slf4j
 @Service
 public class NewbeJobProcessorImpl implements NewbeJobProcessor {
 
@@ -32,7 +30,7 @@ public class NewbeJobProcessorImpl implements NewbeJobProcessor {
     }
 
     @Override
-    public PatientIdsFile uploadBeneficiaryList(Job job) {
+    public void uploadBeneficiaryList(Job job) {
         if (job.getFhirVersion() != FhirVersion.R4V3) {
             throw new IllegalArgumentException("Job " + job.getJobUuid() + " is not a V3 job");
         }
@@ -42,8 +40,6 @@ public class NewbeJobProcessorImpl implements NewbeJobProcessor {
             throw new IllegalArgumentException("Contract " + contractNumber + " was not found");
         }
 
-        PatientIdsFile file = patientIdsFileWriter.write(job, contract);
-        log.info("[NEWBE] job {} beneficiary list: {} patient IDs at {}", job.getJobUuid(), file.count(), file.uri());
-        return file;
+        patientIdsFileWriter.write(job, contract);
     }
 }

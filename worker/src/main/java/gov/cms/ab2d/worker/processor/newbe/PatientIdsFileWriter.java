@@ -53,10 +53,10 @@ public class PatientIdsFileWriter {
         return bucket != null && !bucket.isBlank();
     }
 
-    /** The job's aggregated table must exist. */
+    /** Returns the number of IDs written. The job's aggregated table must exist. */
     @Trace(operationName = "ab2d.newbe.write_patient_ids")
     @SuppressWarnings("java:S2095") // closed on success, aborted on failure
-    public PatientIdsFile write(Job job, ContractDTO contract) {
+    public long write(Job job, ContractDTO contract) {
         String key = keyFor(job.getJobUuid());
         DatadogSpans.setTag("component", "newbe");
         DatadogSpans.setTag("s3.bucket", bucket);
@@ -79,10 +79,9 @@ public class PatientIdsFileWriter {
             throw new PatientIdsFileException("Failed to write patient IDs to s3://" + bucket + "/" + key, e);
         }
 
-        PatientIdsFile file = new PatientIdsFile(bucket, key, count);
         DatadogSpans.setMetric("newbe.patient_ids.count", count);
-        log.info("[NEWBE] wrote {} patient IDs for job {} to {}", count, job.getJobUuid(), file.uri());
-        return file;
+        log.info("[NEWBE] wrote {} patient IDs for job {} to s3://{}/{}", count, job.getJobUuid(), bucket, key);
+        return count;
     }
 
     String keyFor(String jobUuid) {

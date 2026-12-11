@@ -12,5 +12,5 @@ public interface NewbeJobProcessor {
     boolean isEnabled();
 
     /** Uploads the job's beneficiary list (BENE_SK, without opt-outs) to S3. The aggregated table must exist. */
-    PatientIdsFile uploadBeneficiaryList(Job job);
+    void uploadBeneficiaryList(Job job);
 }

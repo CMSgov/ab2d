@@ -319,7 +319,7 @@ class JobProcessorV3IntegrationTest extends JobCleanup {
     void jobFinishesWhenNewbeUploadFails(CapturedOutput out) {
         when(coverageV3Service.moveFromStagingToRecentCoverage(any(), any())).thenReturn(SYNC_SUCCESSFUL_FOR_CONTRACT);
         when(newbeJobProcessor.isEnabled()).thenReturn(true);
-        when(newbeJobProcessor.uploadBeneficiaryList(any())).thenThrow(new RuntimeException("access denied"));
+        doThrow(new RuntimeException("access denied")).when(newbeJobProcessor).uploadBeneficiaryList(any());
         cut.process(job.getJobUuid());
         assertTrue(out.getOut().contains("[NEWBE] failed to upload beneficiary list for job " + job.getJobUuid()));
         assertTrue(out.getOut().contains("Job: [S0001] is DONE"));
