@@ -37,6 +37,38 @@ data "aws_iam_policy_document" "worker" {
     ]
   }
 
+  # NEWBE beneficiary lists go to the ab2d/ folder of BCDA's bucket
+  dynamic "statement" {
+    for_each = local.newbe_ids_bucket == null ? [] : [local.newbe_ids_bucket]
+    content {
+      sid       = "NewbeBucketList"
+      effect    = "Allow"
+      actions   = ["s3:ListBucket"]
+      resources = ["arn:aws:s3:::${statement.value}"]
+      condition {
+        test     = "StringLike"
+        variable = "s3:prefix"
+        values   = ["ab2d/*"]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.newbe_ids_bucket == null ? [] : [local.newbe_ids_bucket]
+    content {
+      sid    = "NewbeObjectAccess"
+      effect = "Allow"
+      actions = [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts"
+      ]
+      resources = ["arn:aws:s3:::${statement.value}/ab2d/*"]
+    }
+  }
+
   statement {
     sid    = "SQSAccess"
     effect = "Allow"

@@ -29,6 +29,12 @@ locals {
   env          = terraform.workspace
   service      = "worker"
 
+  # BCDA bucket for NEWBE beneficiary lists. Only dev and test have one for now.
+  newbe_ids_bucket = lookup({
+    dev  = "bcda-dev-shared-export-job-files-c32837fbd210f702147277be17"
+    test = "bcda-test-shared-export-job-files-dcaf53fcc3bcdf7624779d889e"
+  }, local.env, null)
+
   ssm_root_map = {
     common    = "/ab2d/${local.env}/common"
     core      = "/ab2d/${local.env}/core"
@@ -138,7 +144,7 @@ module "service" {
   subnets                           = local.writer_adjacent_subnets
   additional_task_role_policies     = { worker = aws_iam_policy.worker.arn }
 
-  container_environment = [
+  container_environment = concat([
     { name = "AB2D_BFD_INSIGHTS", value = local.bfd_insights }, #FIXME: Is this even used?
     { name = "AB2D_BFD_KEYSTORE_LOCATION", value = local.bfd_keystore_location },
     { name = "AB2D_BFD_URL", value = local.bfd_url },
@@ -158,7 +164,9 @@ module "service" {
     { name = "DD_DYNAMIC_INSTRUMENTATION_ENABLED", value = "false" },
     { name = "DD_EXCEPTION_REPLAY_ENABLED", value = "false" },
     { name = "DD_CODE_ORIGIN_FOR_SPANS_ENABLED", value = "false" }
-  ]
+    ],
+    local.newbe_ids_bucket == null ? [] : [{ name = "AB2D_NEWBE_IDS_BUCKET", value = local.newbe_ids_bucket }]
+  )
 
   container_secrets = [
     { name = "AB2D_BFD_KEYSTORE_BASE64", valueFrom = local.bfd_keystore_base64_arn },

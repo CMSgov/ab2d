@@ -27,6 +27,7 @@ import gov.cms.ab2d.job.service.JobCleanup;
 import gov.cms.ab2d.worker.config.ContractToContractCoverageMapping;
 import gov.cms.ab2d.worker.config.RoundRobinBlockingQueue;
 import gov.cms.ab2d.worker.config.SearchConfig;
+import gov.cms.ab2d.worker.processor.newbe.NewbeJobProcessor;
 import gov.cms.ab2d.worker.processor.coverage.CoverageDriver;
 import gov.cms.ab2d.worker.service.ContractWorkerClient;
 import gov.cms.ab2d.worker.service.FileService;
@@ -149,6 +150,9 @@ class JobProcessorV3IntegrationTest extends JobCleanup {
     CoverageV3Service coverageV3Service;
 
     @Mock
+    NewbeJobProcessor newbeJobProcessor;
+
+    @Mock
     DataSource dataSource;
 
     @Autowired
@@ -240,7 +244,8 @@ class JobProcessorV3IntegrationTest extends JobCleanup {
                 jobOutputRepository,
                 contractProcessor,
                 sqsEventClient,
-                coverageV3Service
+                coverageV3Service,
+                newbeJobProcessor
         );
 
         ReflectionTestUtils.setField(cut, "efsMount", tmpEfsMountDir.toString());
@@ -287,6 +292,36 @@ class JobProcessorV3IntegrationTest extends JobCleanup {
         when(coverageV3Service.moveFromStagingToRecentCoverage(any(), any())).thenReturn(result);
         cut.process(job.getJobUuid());
         assertTrue(out.getOut().contains("moveFromStagingToRecentCoverage() completed with %s".formatted(result)));
+        assertTrue(out.getOut().contains("Job: [S0001] is DONE"));
+    }
+
+    @Test
+    void skipsNewbeUploadWhenDisabled(CapturedOutput out) {
+        when(coverageV3Service.moveFromStagingToRecentCoverage(any(), any())).thenReturn(SYNC_SUCCESSFUL_FOR_CONTRACT);
+        cut.process(job.getJobUuid());
+        verify(newbeJobProcessor, never()).uploadBeneficiaryList(any());
+        assertTrue(out.getOut().contains("Job: [S0001] is DONE"));
+    }
+
+    @Test
+    void uploadsNewbeListAfterBuildingAggregatedTable(CapturedOutput out) {
+        when(coverageV3Service.moveFromStagingToRecentCoverage(any(), any())).thenReturn(SYNC_SUCCESSFUL_FOR_CONTRACT);
+        when(newbeJobProcessor.isEnabled()).thenReturn(true);
+        cut.process(job.getJobUuid());
+
+        var order = inOrder(coverageV3Service, newbeJobProcessor);
+        order.verify(coverageV3Service).createAggregatedAttributionTable(contract.getContractNumber());
+        order.verify(newbeJobProcessor).uploadBeneficiaryList(argThat(j -> j.getJobUuid().equals(job.getJobUuid())));
+        assertTrue(out.getOut().contains("Job: [S0001] is DONE"));
+    }
+
+    @Test
+    void jobFinishesWhenNewbeUploadFails(CapturedOutput out) {
+        when(coverageV3Service.moveFromStagingToRecentCoverage(any(), any())).thenReturn(SYNC_SUCCESSFUL_FOR_CONTRACT);
+        when(newbeJobProcessor.isEnabled()).thenReturn(true);
+        when(newbeJobProcessor.uploadBeneficiaryList(any())).thenThrow(new RuntimeException("access denied"));
+        cut.process(job.getJobUuid());
+        assertTrue(out.getOut().contains("[NEWBE] failed to upload beneficiary list for job " + job.getJobUuid()));
         assertTrue(out.getOut().contains("Job: [S0001] is DONE"));
     }
 

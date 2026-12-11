@@ -12,6 +12,7 @@ import gov.cms.ab2d.job.model.Job;
 import gov.cms.ab2d.job.repository.JobOutputRepository;
 import gov.cms.ab2d.job.repository.JobRepository;
 import gov.cms.ab2d.worker.processor.coverage.CoverageV3SyncException;
+import gov.cms.ab2d.worker.processor.newbe.NewbeJobProcessor;
 import gov.cms.ab2d.worker.service.FileService;
 import gov.cms.ab2d.worker.service.JobChannelService;
 import java.io.File;
@@ -77,6 +78,7 @@ public class JobProcessorImpl implements JobProcessor {
     private final ContractProcessor contractProcessor;
     private final SQSEventClient eventLogger;
     private final CoverageV3Service coverageV3Service;
+    private final NewbeJobProcessor newbeJobProcessor;
     // Time to wait before retrying to sync v3 coverage if IDR importer is in progress
     private Duration waitTimeIfIdrImporterInProgress = Duration.ofMinutes(3);
 
@@ -111,6 +113,9 @@ public class JobProcessorImpl implements JobProcessor {
                 log.info("Attempting to sync v3 coverage before creating aggregated table for {}", job.getContractNumber());
                 trySyncCoverageV3(job.getContractNumber());
                 coverageV3Service.createAggregatedAttributionTable(job.getContractNumber());
+                if (newbeJobProcessor.isEnabled()) {
+                    uploadNewbeBeneficiaryList(job);
+                }
             }
             processJob(job, outputDirPath);
 
@@ -389,6 +394,15 @@ public class JobProcessorImpl implements JobProcessor {
     void setWaitTimeIfIdrImporterInProgress(Duration waitTimeIfIdrImporterInProgress) {
         if (waitTimeIfIdrImporterInProgress != null) {
             this.waitTimeIfIdrImporterInProgress = waitTimeIfIdrImporterInProgress;
+        }
+    }
+
+    // A failed upload must not stop the job
+    private void uploadNewbeBeneficiaryList(Job job) {
+        try {
+            newbeJobProcessor.uploadBeneficiaryList(job);
+        } catch (Exception e) {
+            log.error("[NEWBE] failed to upload beneficiary list for job {}", job.getJobUuid(), e);
         }
     }
 
