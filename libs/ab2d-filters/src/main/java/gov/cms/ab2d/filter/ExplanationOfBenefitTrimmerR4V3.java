@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
  * . Near Line Record Identification Code (in extension)
  * . CLIA Lab Number
  * . supportingInfo: Near Line Record, DRG, Type of Bill (facility type coding only), Claim Query Code
- * . billing provider zip code (address.postalCode on the provider's contained resource)
+ * . billing provider NPI and zip code (identifier/address.postalCode on the provider's contained resource)
  * <p>
  * Items not kept:
  * . extension (inherited)
@@ -438,9 +438,9 @@ public class ExplanationOfBenefitTrimmerR4V3 {
         if (benefit.hasProvider()) {
             copy.setProvider(benefit.getProvider().copy());
 
-            // Keep the billing provider's zip code (address.postalCode) and trim the rest of the
-            // referenced contained resource so the tax number and other ids are not shared. Added to
-            // the local contained list so the setContained() below does not clobber it.
+            // Keep the billing provider's NPI and zip code and trim the rest of the referenced
+            // contained resource so the tax number and OSCAR/CCN are not shared. Added to the local
+            // contained list so the setContained() below does not clobber it.
             getProviderContainedResource(benefit)
                     .map(ExplanationOfBenefitTrimmerR4V3::trimBillingProvider)
                     .ifPresent(contained::add);
@@ -725,25 +725,38 @@ public class ExplanationOfBenefitTrimmerR4V3 {
 
     /**
      * Build a minimal copy of the billing provider's contained resource keeping only the id (so the
-     * provider reference still resolves) and the zip code (address.postalCode). Everything else the
-     * resource carries -- tax number, OSCAR/CCN, NPI, name -- is dropped. Returns null for any
-     * resource type we don't expect here so nothing unrecognized gets shared.
+     * provider reference still resolves), the NPI identifier and the zip code (address.postalCode).
+     * The other things the resource carries -- tax number, OSCAR/CCN, name -- are dropped. Returns
+     * null for any resource type we don't expect here so nothing unrecognized gets shared.
      */
     private static Resource trimBillingProvider(Resource source) {
         String postalCode = billingProviderPostalCode(source);
+        List<Identifier> npi = npiIdentifiers(source);
         if (source instanceof Organization) {
             Organization trimmed = new Organization();
             trimmed.setId(source.getIdPart());
+            npi.forEach(trimmed::addIdentifier);
             if (postalCode != null) trimmed.addAddress(new Address().setPostalCode(postalCode));
             return trimmed;
         }
         if (source instanceof Practitioner) {
             Practitioner trimmed = new Practitioner();
             trimmed.setId(source.getIdPart());
+            npi.forEach(trimmed::addIdentifier);
             if (postalCode != null) trimmed.addAddress(new Address().setPostalCode(postalCode));
             return trimmed;
         }
         return null;
+    }
+
+    private static List<Identifier> npiIdentifiers(Resource source) {
+        List<Identifier> result = new ArrayList<>();
+        for (Identifier id : extractIdentifiers(source)) {
+            if (NPI_SYSTEM.equals(id.getSystem())) {
+                result.add(id.copy());
+            }
+        }
+        return result;
     }
 
     private static String billingProviderPostalCode(Resource source) {

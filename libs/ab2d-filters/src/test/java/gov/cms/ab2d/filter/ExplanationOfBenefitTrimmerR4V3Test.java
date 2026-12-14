@@ -571,11 +571,11 @@ class ExplanationOfBenefitTrimmerR4V3Test {
         );
     }
 
-    // We report the billing provider's zip code, but the contained resource it rides on also carries
-    // the tax number, OSCAR/CCN, NPI and name, none of which we share.
+    // We report the billing provider's NPI and zip code, but the contained resource it rides on also
+    // carries the tax number, OSCAR/CCN and name, none of which we share.
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"copy", "inPlace"})
-    void billingProviderZipKeptEverythingElseDropped(String trimmerName) {
+    void billingProviderNpiAndZipKeptSensitiveIdsDropped(String trimmerName) {
         ExplanationOfBenefit eob = new ExplanationOfBenefit();
         eob.setPatient(new Reference("Patient/1234"));
         eob.setProvider(new Reference("#billing-org"));
@@ -595,9 +595,12 @@ class ExplanationOfBenefitTrimmerR4V3Test {
                 .filter(r -> "billing-org".equals(r.getIdPart()))
                 .findFirst().orElse(null);
         assertNotNull(kept, "billing provider contained resource should be kept");
-        assertAll("billing provider trimmed to zip only",
+        List<String> identifierSystems = kept.getIdentifier().stream().map(Identifier::getSystem).toList();
+        assertAll("billing provider trimmed to npi + zip",
                 () -> assertEquals("21244", kept.getAddressFirstRep().getPostalCode()),
-                () -> assertEquals(0, kept.getIdentifier().size(), "tax number / OSCAR / NPI must not be shared"),
+                () -> assertEquals(List.of("http://hl7.org/fhir/sid/us-npi"), identifierSystems,
+                        "only the NPI identifier is kept"),
+                () -> assertEquals("1234567890", kept.getIdentifierFirstRep().getValue()),
                 () -> assertFalse(kept.hasName(), "provider name must not be shared"),
                 () -> assertFalse(kept.getAddressFirstRep().hasCity(), "only the zip code, not the full address")
         );
