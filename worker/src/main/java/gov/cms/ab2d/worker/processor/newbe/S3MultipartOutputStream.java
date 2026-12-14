@@ -24,29 +24,22 @@ import java.util.List;
 @Slf4j
 class S3MultipartOutputStream extends OutputStream {
 
-    static final int DEFAULT_PART_BYTES = 8 * 1024 * 1024;
+    // S3 needs every part except the last to be at least 5 MB
+    static final int PART_BYTES = 8 * 1024 * 1024;
 
     private final S3Client s3;
     private final String bucket;
     private final String key;
-    private final int partBytes;
     private final String uploadId;
-    private final ByteArrayOutputStream buffer;
+    private final ByteArrayOutputStream buffer = new ByteArrayOutputStream(PART_BYTES);
     private final List<CompletedPart> parts = new ArrayList<>();
 
     private boolean closed;
 
     S3MultipartOutputStream(S3Client s3, String bucket, String key, String contentType) {
-        this(s3, bucket, key, contentType, DEFAULT_PART_BYTES);
-    }
-
-    /** For tests. Real uploads need parts of at least 5 MB. */
-    S3MultipartOutputStream(S3Client s3, String bucket, String key, String contentType, int partBytes) {
         this.s3 = s3;
         this.bucket = bucket;
         this.key = key;
-        this.partBytes = partBytes;
-        this.buffer = new ByteArrayOutputStream(partBytes);
         this.uploadId = s3.createMultipartUpload(CreateMultipartUploadRequest.builder()
                 .bucket(bucket)
                 .key(key)
@@ -101,7 +94,7 @@ class S3MultipartOutputStream extends OutputStream {
     }
 
     private void uploadIfFull() {
-        if (buffer.size() >= partBytes) {
+        if (buffer.size() >= PART_BYTES) {
             uploadPart();
         }
     }
