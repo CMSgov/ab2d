@@ -66,7 +66,6 @@ public class PatientIdsFileWriter {
 
         S3MultipartOutputStream upload = new S3MultipartOutputStream(s3, bucket, key, CONTENT_TYPE);
         long count;
-        // No try-with-resources: closing finishes the upload, so it must not happen on failure
         try {
             Writer writer = new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(upload), StandardCharsets.UTF_8));
             count = shareablePatientIds.stream(

@@ -19,8 +19,8 @@ import java.util.function.LongConsumer;
 
 /**
  * Reads the beneficiary list from the job's aggregated table: one BENE_SK per patient, without opt-outs.
- * A patient is left out if any of their MBIs has {@code share_data = false}, the same rule as
- * {@code GetAggregatedCoverageMembership.reduceAndFilter}.
+ * A patient with several MBIs has one row per MBI. The patient is left out if any of those rows has
+ * {@code share_data = false}, the same rule as {@code GetAggregatedCoverageMembership.reduceAndFilter}.
  */
 @Slf4j
 @Component
