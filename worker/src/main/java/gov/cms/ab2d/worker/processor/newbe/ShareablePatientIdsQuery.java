@@ -5,6 +5,7 @@ import gov.cms.ab2d.coverage.query.GetAggregatedCoverageMembership;
 import gov.cms.ab2d.coverage.repository.CoverageServiceRepository;
 import gov.cms.ab2d.coverage.service.v3.CoverageV3Service;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.stereotype.Component;
@@ -24,6 +25,7 @@ import java.util.function.LongConsumer;
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(prefix = "newbe", name = "enabled", havingValue = "true")
 public class ShareablePatientIdsQuery {
 
     private static final String SHAREABLE_PATIENT_IDS = """

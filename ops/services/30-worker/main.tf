@@ -165,7 +165,10 @@ module "service" {
     { name = "DD_EXCEPTION_REPLAY_ENABLED", value = "false" },
     { name = "DD_CODE_ORIGIN_FOR_SPANS_ENABLED", value = "false" }
     ],
-    local.newbe_ids_bucket == null ? [] : [{ name = "AB2D_NEWBE_IDS_BUCKET", value = local.newbe_ids_bucket }]
+    local.newbe_ids_bucket == null ? [] : [
+      { name = "AB2D_NEWBE_ENABLED", value = "true" },
+      { name = "AB2D_NEWBE_IDS_BUCKET", value = local.newbe_ids_bucket }
+    ]
   )
 
   container_secrets = [

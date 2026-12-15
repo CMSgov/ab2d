@@ -9,6 +9,7 @@ import gov.cms.ab2d.worker.config.ContractToContractCoverageMapping;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.s3.S3Client;
 
@@ -26,6 +27,7 @@ import java.util.zip.GZIPOutputStream;
  */
 @Slf4j
 @Service
+@ConditionalOnProperty(prefix = "newbe", name = "enabled", havingValue = "true")
 public class PatientIdsFileWriter {
 
     static final String FILE_NAME = "ids.csv.gz";

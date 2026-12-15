@@ -5,11 +5,13 @@ import gov.cms.ab2d.contracts.model.ContractDTO;
 import gov.cms.ab2d.fhir.FhirVersion;
 import gov.cms.ab2d.job.model.Job;
 import gov.cms.ab2d.worker.service.ContractWorkerClient;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import static gov.cms.ab2d.common.util.PropertyConstants.NEWBE_ENABLED;
 
 @Service
+@ConditionalOnProperty(prefix = "newbe", name = "enabled", havingValue = "true")
 public class NewbeJobProcessorImpl implements NewbeJobProcessor {
 
     private final ContractWorkerClient contractWorkerClient;
