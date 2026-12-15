@@ -25,7 +25,7 @@ import java.util.function.LongConsumer;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "newbe", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "ab2d.newbe", name = "enabled", havingValue = "true")
 public class ShareablePatientIdsQuery {
 
     private static final String SHAREABLE_PATIENT_IDS = """

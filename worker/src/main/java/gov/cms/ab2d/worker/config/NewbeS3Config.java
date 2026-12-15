@@ -8,7 +8,7 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 
 @Configuration
-@ConditionalOnProperty(prefix = "newbe", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "ab2d.newbe", name = "enabled", havingValue = "true")
 public class NewbeS3Config {
 
     @Bean(destroyMethod = "close")

@@ -27,7 +27,7 @@ import java.util.zip.GZIPOutputStream;
  */
 @Slf4j
 @Service
-@ConditionalOnProperty(prefix = "newbe", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "ab2d.newbe", name = "enabled", havingValue = "true")
 public class PatientIdsFileWriter {
 
     static final String FILE_NAME = "ids.csv.gz";

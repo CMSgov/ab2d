@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import static gov.cms.ab2d.common.util.PropertyConstants.NEWBE_ENABLED;
 
 @Service
-@ConditionalOnProperty(prefix = "newbe", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "ab2d.newbe", name = "enabled", havingValue = "true")
 public class NewbeJobProcessorImpl implements NewbeJobProcessor {
 
     private final ContractWorkerClient contractWorkerClient;

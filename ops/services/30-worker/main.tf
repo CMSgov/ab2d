@@ -30,6 +30,7 @@ locals {
   service      = "worker"
 
   # BCDA bucket for NEWBE beneficiary lists. Only dev and test have one for now.
+  # Defining a bucket for an environment also sets AB2D_NEWBE_ENABLED=true there.
   newbe_ids_bucket = lookup({
     dev  = "bcda-dev-shared-export-job-files-c32837fbd210f702147277be17"
     test = "bcda-test-shared-export-job-files-dcaf53fcc3bcdf7624779d889e"
