@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-@Disabled
+@Disabled("For testing locally in NEWBE dev")
 class NewbeClientImplIT {
 
 	// Credentials found in parameter store at /bcda/dev/sensitive/dpc_smoke_test_client_credentials
