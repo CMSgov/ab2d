@@ -1,5 +1,5 @@
 # When enable_efs_copy is enabled, this ec2 instance in the efs-copy-client security group can mount the env's EFS and
-# and the parent env's EFS and manually mount + copy from source to destination
+# the parent env's EFS and manually mount + copy from source to destination
 # These resources exist in the ephemeral env's state.
 
 locals {
@@ -46,12 +46,8 @@ resource "aws_security_group" "efs_copy_client" {
 
   lifecycle {
     precondition {
-      condition     = module.platform.is_ephemeral_env && var.dedicated_efs
-      error_message = "enable_efs_copy is only supported in ephemeral environments with dedicated_efs = true."
-    }
-    precondition {
-      condition     = alltrue([for k in ["owner", "ticket", "expiry"] : contains(keys(var.efs_copy_tags), k)])
-      error_message = "efs_copy_tags must include owner, ticket and expiry."
+      condition     = module.platform.is_ephemeral_env
+      error_message = "enable_efs_copy is only supported in ephemeral environments."
     }
   }
 }
@@ -186,6 +182,7 @@ resource "aws_launch_template" "efs_copy" {
 
   user_data = base64encode(<<-EOF
     #!/bin/bash
+    set -euo pipefail
     dnf install -y nfs-utils rsync amazon-efs-utils tmux
     mkdir -p /mnt/src /mnt/dst
   EOF
@@ -211,6 +208,11 @@ resource "aws_instance" "efs_copy" {
   launch_template {
     id      = aws_launch_template.efs_copy[0].id
     version = aws_launch_template.efs_copy[0].latest_version
+  }
+
+  # Keep the currently running host even if a new version of AMI becomes available (avoids clobbering a long running sync)
+  lifecycle {
+    ignore_changes = [launch_template]
   }
 }
 
