@@ -5,13 +5,13 @@ variable "aurora_snapshot" {
 }
 
 variable "dedicated_efs" {
-  default     = true
+  default     = false
   description = "Create a dedicated EFS file system in the parent VPC instead of reusing the parent environment's EFS."
   type        = bool
 }
 
 variable "enable_efs_copy" {
-  default     = true
+  default     = false
   description = "Create the copy host that can mount this environment's EFS and the parent environment's EFS."
   type        = bool
 }
