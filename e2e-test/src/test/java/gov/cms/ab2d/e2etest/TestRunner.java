@@ -530,8 +530,8 @@ class TestRunner {
 
         // See https://confluence.cms.gov/pages/viewpage.action?pageId=1510544671&spaceKey=ADN&title=AB2D+v3+EOB+Field+Requirements+and+Approval
         if (version == FhirVersion.R4V3) {
-            allowedFields.addAll(Arrays.asList("insurance", "use", "created", "outcome"));
-            disallowedFields.removeAll(Arrays.asList("insurance", "outcome"));
+            allowedFields.addAll(Arrays.asList("insurance", "use", "created", "outcome", "contained"));
+            disallowedFields.removeAll(Arrays.asList("insurance", "outcome", "contained"));
         }
 
         JSONArray obj = jsonObject.names();
