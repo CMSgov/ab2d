@@ -32,6 +32,7 @@ import gov.cms.ab2d.job.service.JobServiceImpl;
 import gov.cms.ab2d.worker.config.ContractToContractCoverageMapping;
 import gov.cms.ab2d.worker.processor.*;
 import gov.cms.ab2d.worker.processor.coverage.*;
+import gov.cms.ab2d.worker.processor.newbe.NewbeJobProcessor;
 import gov.cms.ab2d.worker.service.ContractWorkerClient;
 import gov.cms.ab2d.worker.service.FileServiceImpl;
 import gov.cms.ab2d.worker.service.JobChannelService;
@@ -122,6 +123,10 @@ public class EndToEndBfdTests {
     // We don't care about logging here
     @Mock
     SQSEventClient logManager;
+
+    @Mock
+    NewbeJobProcessor newbeJobProcessor;
+
     @Autowired
     private BFDClient client;
     @Autowired
@@ -195,7 +200,7 @@ public class EndToEndBfdTests {
         jobPreProcessor = new JobPreProcessorImpl(contractWorkerClient, jobRepository, logManager, coverageDriver, propertiesService);
 
         jobProcessor = new JobProcessorImpl(new FileServiceImpl(), jobChannelService, jobProgressService, jobProgressUpdateService,
-                jobRepository, jobOutputRepository, contractProcessor, logManager, coverageV3Service);
+                jobRepository, jobOutputRepository, contractProcessor, logManager, coverageV3Service, newbeJobProcessor);
         ReflectionTestUtils.setField(jobProcessor, "failureThreshold", 10);
         ReflectionTestUtils.setField(jobProcessor, "efsMount", path.getAbsolutePath());
 

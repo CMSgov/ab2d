@@ -11,6 +11,7 @@ import gov.cms.ab2d.job.model.JobStatus;
 import gov.cms.ab2d.job.repository.JobOutputRepository;
 import gov.cms.ab2d.job.repository.JobRepository;
 import gov.cms.ab2d.worker.service.FileService;
+import gov.cms.ab2d.worker.processor.newbe.NewbeJobProcessor;
 import gov.cms.ab2d.worker.service.JobChannelService;
 import gov.cms.ab2d.worker.service.JobChannelStubServiceImpl;
 import java.io.File;
@@ -94,7 +95,8 @@ class JobProcessorUnitTest {
                 jobOutputRepository,
                 contractProcessor,
                 eventLogger,
-                coverageV3Service
+                coverageV3Service,
+                mock(NewbeJobProcessor.class)
         ));
 
         ReflectionTestUtils.setField(jobProcessor, "efsMount", efsMountTmpDir.toString());
@@ -300,7 +302,8 @@ class JobProcessorUnitTest {
                 jobOutputRepository,
                 contractProcessor,
                 eventLogger,
-                coverageV3Service
+                coverageV3Service,
+                mock(NewbeJobProcessor.class)
         );
         ReflectionTestUtils.setField(jobProcessor, "efsMount", efsMountTmpDir.toString());
 
@@ -327,7 +330,8 @@ class JobProcessorUnitTest {
                 jobOutputRepository,
                 contractProcessor,
                 eventLogger,
-                coverageV3Service
+                coverageV3Service,
+                mock(NewbeJobProcessor.class)
         );
         ReflectionTestUtils.setField(jobProcessor, "efsMount", efsMountTmpDir.toString());
 
@@ -354,7 +358,8 @@ class JobProcessorUnitTest {
                 jobOutputRepository,
                 contractProcessor,
                 eventLogger,
-                coverageV3Service
+                coverageV3Service,
+                mock(NewbeJobProcessor.class)
         );
         ReflectionTestUtils.setField(jobProcessor, "efsMount", efsMountTmpDir.toString());
 
