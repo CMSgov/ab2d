@@ -9,6 +9,9 @@ secrets.tf
 terraform.tfstate
 terraform.tfstate.backup
 tfplan
+# OpenTofu saved plan files (tofu plan -out=<env>.plan)
+*.plan
+*.tfplan
 sopsw
 .sops.yaml
 .aws/

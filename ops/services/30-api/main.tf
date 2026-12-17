@@ -8,7 +8,7 @@ terraform {
 }
 
 module "platform" {
-  source    = "github.com/CMSgov/cdap//terraform/modules/platform?ref=8a6527c0689bb46ae0e74bd47e4087ab59cff1b0"
+  source    = "github.com/CMSgov/cdap//terraform/modules/platform?ref=038e36fd89006bb1c9bc45cafcce8b17b392fe7f"
   providers = { aws = aws, aws.secondary = aws.secondary }
 
   app          = local.app
@@ -221,7 +221,7 @@ module "cluster" {
 }
 
 module "service" {
-  source                        = "github.com/CMSgov/cdap//terraform/modules/service?ref=52af0763fab4e65b29ead8bf88774f0bad4bdd87"
+  source                        = "github.com/CMSgov/cdap//terraform/modules/service?ref=038e36fd89006bb1c9bc45cafcce8b17b392fe7f"
   platform                      = module.platform
   cluster_arn                   = module.cluster.this.arn
   image                         = local.api_image_uri
@@ -231,19 +231,23 @@ module "service" {
   security_groups               = [data.aws_security_group.api.id, aws_security_group.load_balancer.id] #FIXME
   additional_task_role_policies = { api = aws_iam_policy.api.arn }
 
-  alb_listener_arn          = aws_lb_listener.ab2d_api.arn
-  alb_port_name             = "https"
-  alb_priority              = 100
-  alb_path_patterns         = ["*"]
-  alb_target_group_protocol = local.alb_listener_protocol
-  alb_health_check = {
-    path                = "/health"
-    protocol            = local.alb_listener_protocol
-    matcher             = "200-299"
-    healthy_threshold   = 2
-    unhealthy_threshold = 5
-    timeout             = 10
-    interval            = 30
+  alb_configuration = {
+    api = {
+      listener_arn          = aws_lb_listener.ab2d_api.arn
+      port_name             = "https"
+      priority              = 100
+      path_patterns         = ["*"]
+      target_group_protocol = local.alb_listener_protocol
+      health_check = {
+        path                = "/health"
+        protocol            = local.alb_listener_protocol
+        matcher             = "200-299"
+        healthy_threshold   = 2
+        unhealthy_threshold = 5
+        timeout             = 10
+        interval            = 30
+      }
+    }
   }
 
   port_mappings = [
@@ -318,6 +322,11 @@ module "service" {
       name = "var_log"
     },
   ]
+
+  # CrowdStrike Falcon (CLDSPT-117168). Set to false and re-apply to roll back.
+  # entry_point is only used when Falcon is on; it is the image's CMD from api/Dockerfile.
+  enable_crowdstrike_falcon = true
+  entry_point               = ["sh", "-c", "exec java -XX:+UseContainerSupport -XX:InitialRAMPercentage=$${JVM_INITIAL_RAM} -XX:MinRAMPercentage=$${JVM_MIN_RAM} -XX:MaxRAMPercentage=$${JVM_MAX_RAM} -javaagent:/usr/src/ab2d-api/datadog/dd-java-agent.jar -jar api.jar"]
 }
 
 resource "aws_cloudwatch_metric_alarm" "health" {
@@ -335,7 +344,7 @@ resource "aws_cloudwatch_metric_alarm" "health" {
 
   dimensions = {
     LoadBalancer = aws_lb.ab2d_api.arn_suffix
-    TargetGroup  = regex("targetgroup/.+", module.service.target_group_arn)
+    TargetGroup  = regex("targetgroup/.+", module.service.target_group_arns["api"])
   }
 }
 
