@@ -35,22 +35,25 @@ locals {
   vpc_id             = module.platform.vpc_id
   splunk_alert_email = lookup(module.platform.ssm.splunk, "alert-email", { value : null }).value
   slack_queue_env    = local.parent_env == "test" || local.parent_env == "dev" ? "test" : "prod"
+
+  # non-ephemeral environments always get their own efs. Ephemeral envs can either inherit their parent or have their own
+  owns_efs = !module.platform.is_ephemeral_env || var.dedicated_efs
 }
 
 data "aws_efs_file_system" "efs" {
-  count = module.platform.is_ephemeral_env ? 1 : 0
+  count = local.owns_efs ? 0 : 1
 
   creation_token = "ab2d-${local.parent_env}-efs"
 }
 
 data "aws_efs_access_points" "efs" {
-  count = module.platform.is_ephemeral_env ? 1 : 0
+  count = local.owns_efs ? 0 : 1
 
   file_system_id = data.aws_efs_file_system.efs[0].file_system_id
 }
 
 resource "aws_efs_file_system" "efs" {
-  count          = module.platform.is_ephemeral_env ? 0 : 1
+  count          = local.owns_efs ? 1 : 0
   creation_token = "${local.service_prefix}-efs"
   encrypted      = "true"
   kms_key_id     = local.env_key_alias.target_key_arn
@@ -58,7 +61,7 @@ resource "aws_efs_file_system" "efs" {
 }
 
 resource "aws_efs_access_point" "efs" {
-  count          = module.platform.is_ephemeral_env ? 0 : 1
+  count          = local.owns_efs ? 1 : 0
   file_system_id = aws_efs_file_system.efs[0].id
   tags           = { Name = local.service_prefix }
 
@@ -79,18 +82,18 @@ resource "aws_efs_access_point" "efs" {
 
 resource "aws_ssm_parameter" "efs_file_system" {
   name  = "/ab2d/${local.env}/core/nonsensitive/efs_file_system_id"
-  value = module.platform.is_ephemeral_env ? data.aws_efs_file_system.efs[0].id : aws_efs_file_system.efs[0].id
+  value = local.owns_efs ? aws_efs_file_system.efs[0].id : data.aws_efs_file_system.efs[0].id
   type  = "String"
 }
 
 resource "aws_ssm_parameter" "efs_access_point" {
   name  = "/ab2d/${local.env}/core/nonsensitive/efs_access_point_id"
-  value = module.platform.is_ephemeral_env ? one(data.aws_efs_access_points.efs[0].ids) : aws_efs_access_point.efs[0].id
+  value = local.owns_efs ? aws_efs_access_point.efs[0].id : one(data.aws_efs_access_points.efs[0].ids)
   type  = "String"
 }
 
 resource "aws_security_group" "efs" {
-  count = module.platform.is_ephemeral_env ? 0 : 1
+  count = local.owns_efs ? 1 : 0
 
   name        = "${local.service_prefix}-efs"
   description = "EFS"
@@ -99,7 +102,7 @@ resource "aws_security_group" "efs" {
 }
 
 resource "aws_efs_mount_target" "this" {
-  for_each = module.platform.is_ephemeral_env ? [] : local.private_subnets
+  for_each = local.owns_efs ? local.private_subnets : toset([])
 
   file_system_id  = aws_efs_file_system.efs[0].id
   subnet_id       = each.value

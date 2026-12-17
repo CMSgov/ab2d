@@ -50,6 +50,18 @@ data "aws_security_group" "efs_sg" {
   }
 }
 
+# this env's efs security group. If we don't own the efs, default to parent's
+data "aws_security_groups" "own_efs" {
+  filter {
+    name   = "group-name"
+    values = ["${local.service_prefix}-efs"]
+  }
+  filter {
+    name   = "vpc-id"
+    values = [module.platform.vpc_id]
+  }
+}
+
 data "aws_security_group" "db" {
   filter {
     name   = "tag:Name"

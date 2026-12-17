@@ -7,6 +7,18 @@ data "aws_security_group" "efs" {
   vpc_id = local.vpc_id
 }
 
+# this env's efs security group. If we don't own the efs, default to parent's
+data "aws_security_groups" "own_efs" {
+  filter {
+    name   = "group-name"
+    values = ["${local.service_prefix}-efs"]
+  }
+  filter {
+    name   = "vpc-id"
+    values = [local.vpc_id]
+  }
+}
+
 data "aws_security_group" "api" {
   name = "${local.service_prefix}-api"
 }

@@ -42,6 +42,7 @@ This terraform module is responsible for creating AWS Lambdas and related resour
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_audit_files_ttl_hours"></a> [audit\_files\_ttl\_hours](#input\_audit\_files\_ttl\_hours) | Hours the audit Lambda keeps NDJSON files on this environment's EFS before deleting them. | `number` | `72` | no |
 | <a name="input_release_version"></a> [release\_version](#input\_release\_version) | Release version for common lambdas stored in artifactory | `string` | n/a | yes |
 | <a name="input_parent_env"></a> [parent\_env](#input\_parent\_env) | The parent environment of the current solution. Will correspond with `terraform.workspace`".<br/>Necessary on `tofu init` and `tofu workspace select` \_only\_. In all other situations, parent env<br/>will be divined from `terraform.workspace`. | `string` | `null` | no |
 | <a name="input_region"></a> [region](#input\_region) | n/a | `string` | `"us-east-1"` | no |
@@ -131,6 +132,7 @@ This terraform module is responsible for creating AWS Lambdas and related resour
 | [aws_security_group.db](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/security_group) | data source |
 | [aws_security_group.efs_sg](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/security_group) | data source |
 | [aws_security_group.microservices_lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/security_group) | data source |
+| [aws_security_groups.own_efs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/security_groups) | data source |
 | [aws_sqs_queue.events](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/sqs_queue) | data source |
 
 <!--WARNING: GENERATED CONTENT with terraform-docs, e.g.

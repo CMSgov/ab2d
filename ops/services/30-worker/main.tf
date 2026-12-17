@@ -118,7 +118,7 @@ resource "aws_security_group_rule" "efs_ingress" {
   to_port                  = 2049
   protocol                 = "tcp"
   source_security_group_id = data.aws_security_group.worker.id
-  security_group_id        = data.aws_security_group.efs.id
+  security_group_id        = coalesce(one(data.aws_security_groups.own_efs.ids), data.aws_security_group.efs.id)
 }
 
 data "aws_sqs_queue" "events" {
