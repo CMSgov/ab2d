@@ -9,7 +9,7 @@ data "aws_wafv2_ip_set" "external_services" {
 }
 
 resource "aws_wafv2_ip_set" "api_customers" {
-  count = local.add_waf ? 1 : 0
+  count              = local.add_waf ? 1 : 0
   name               = "${local.service_prefix}-api-customers"
   description        = "IP ranges for customers of this API"
   scope              = "REGIONAL"
@@ -40,7 +40,7 @@ module "aws_waf" {
   associated_resource_arn = aws_lb.ab2d_api.arn
   rate_limit              = 3000
   ip_sets = [
-      one(data.aws_wafv2_ip_set.external_services).arn,
-      one(aws_wafv2_ip_set.api_customers).arn
-      ]
+    one(data.aws_wafv2_ip_set.external_services).arn,
+    one(aws_wafv2_ip_set.api_customers).arn
+  ]
 }
