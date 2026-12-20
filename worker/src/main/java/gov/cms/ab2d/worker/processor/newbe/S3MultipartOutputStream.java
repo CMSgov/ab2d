@@ -25,7 +25,7 @@ import java.util.List;
 class S3MultipartOutputStream extends OutputStream {
 
     // S3 needs every part except the last to be at least 5 MB
-    static final int PART_BYTES = 8 * 1024 * 1024;
+    static final int PART_BYTES = 16 * 1024 * 1024;
 
     private final S3Client s3;
     private final String bucket;
@@ -35,6 +35,8 @@ class S3MultipartOutputStream extends OutputStream {
     private final List<CompletedPart> parts = new ArrayList<>();
 
     private boolean closed;
+    private long bytesWritten;
+    private long uploadNanos;
 
     S3MultipartOutputStream(S3Client s3, String bucket, String key, String contentType) {
         this.s3 = s3;
@@ -51,6 +53,7 @@ class S3MultipartOutputStream extends OutputStream {
     public void write(int b) throws IOException {
         ensureOpen();
         buffer.write(b);
+        bytesWritten++;
         uploadIfFull();
     }
 
@@ -58,6 +61,7 @@ class S3MultipartOutputStream extends OutputStream {
     public void write(byte[] bytes, int off, int len) throws IOException {
         ensureOpen();
         buffer.write(bytes, off, len);
+        bytesWritten += len;
         uploadIfFull();
     }
 
@@ -84,6 +88,19 @@ class S3MultipartOutputStream extends OutputStream {
         }
     }
 
+    long bytesWritten() {
+        return bytesWritten;
+    }
+
+    int partCount() {
+        return parts.size();
+    }
+
+    /** Time spent sending parts to S3, in milliseconds. */
+    long uploadMillis() {
+        return uploadNanos / 1_000_000;
+    }
+
     void abort() {
         if (closed) {
             return;
@@ -102,6 +119,7 @@ class S3MultipartOutputStream extends OutputStream {
     private void uploadPart() {
         int partNumber = parts.size() + 1;
         byte[] bytes = buffer.toByteArray();
+        long start = System.nanoTime();
         UploadPartResponse response = s3.uploadPart(UploadPartRequest.builder()
                         .bucket(bucket)
                         .key(key)
@@ -110,6 +128,7 @@ class S3MultipartOutputStream extends OutputStream {
                         .contentLength((long) bytes.length)
                         .build(),
                 RequestBody.fromBytes(bytes));
+        uploadNanos += System.nanoTime() - start;
         parts.add(CompletedPart.builder().partNumber(partNumber).eTag(response.eTag()).build());
         buffer.reset();
     }

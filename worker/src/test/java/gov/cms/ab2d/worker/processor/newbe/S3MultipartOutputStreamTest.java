@@ -61,6 +61,19 @@ class S3MultipartOutputStreamTest {
         ArgumentCaptor<CompleteMultipartUploadRequest> complete = ArgumentCaptor.forClass(CompleteMultipartUploadRequest.class);
         verify(s3).completeMultipartUpload(complete.capture());
         assertEquals(3, complete.getValue().multipartUpload().parts().size());
+
+        assertEquals(2L * S3MultipartOutputStream.PART_BYTES + 10, out.bytesWritten());
+        assertEquals(3, out.partCount());
+    }
+
+    @Test
+    void whenSingleBytesAreWritten_thenTheyAreCounted() throws IOException {
+        out.write('1');
+        out.write('\n');
+        out.close();
+
+        assertEquals(2, out.bytesWritten());
+        assertEquals(1, out.partCount());
     }
 
     @Test

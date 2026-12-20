@@ -66,6 +66,7 @@ public class PatientIdsFileWriter {
         log.info("[NEWBE] writing patient IDs for job {} contract {} to s3://{}/{}",
                 job.getJobUuid(), contract.getContractNumber(), bucket, key);
 
+        long start = System.nanoTime();
         S3MultipartOutputStream upload = new S3MultipartOutputStream(s3, bucket, key, CONTENT_TYPE);
         long count;
         try {
@@ -77,11 +78,20 @@ public class PatientIdsFileWriter {
         } catch (IOException | RuntimeException e) {
             upload.abort();
             DatadogSpans.markError(e);
-            throw new PatientIdsFileException("Failed to write patient IDs to s3://" + bucket + "/" + key, e);
+            throw new PatientIdsFileException("Failed to write patient IDs to s3://" + bucket + "/" + key
+                    + " after " + upload.bytesWritten() + " bytes in " + upload.partCount() + " parts", e);
         }
 
+        long totalMillis = (System.nanoTime() - start) / 1_000_000;
         DatadogSpans.setMetric("newbe.patient_ids.count", count);
-        log.info("[NEWBE] wrote {} patient IDs for job {} to s3://{}/{}", count, job.getJobUuid(), bucket, key);
+        DatadogSpans.setMetric("newbe.file.bytes", upload.bytesWritten());
+        DatadogSpans.setMetric("newbe.file.parts", upload.partCount());
+        DatadogSpans.setMetric("newbe.file.upload_ms", upload.uploadMillis());
+        // S3 time vs the rest (the DB query and gzip) shows which side is slow
+        log.info("[NEWBE] wrote {} patient IDs for job {} contract {} to s3://{}/{}: {} bytes in {} parts, "
+                        + "{} ms total, {} ms sending to S3",
+                count, job.getJobUuid(), contract.getContractNumber(), bucket, key,
+                upload.bytesWritten(), upload.partCount(), totalMillis, upload.uploadMillis());
         return count;
     }
 

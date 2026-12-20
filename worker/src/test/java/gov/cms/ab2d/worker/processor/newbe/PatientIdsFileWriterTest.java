@@ -98,7 +98,9 @@ class PatientIdsFileWriterTest {
         stubUploadStart();
         when(shareablePatientIds.stream(any(), any())).thenThrow(new IllegalArgumentException("missing coverage"));
 
-        assertThrows(PatientIdsFileWriter.PatientIdsFileException.class, () -> writer.write(job, contract));
+        PatientIdsFileWriter.PatientIdsFileException e =
+                assertThrows(PatientIdsFileWriter.PatientIdsFileException.class, () -> writer.write(job, contract));
+        assertTrue(e.getMessage().endsWith("bytes in 0 parts"), e.getMessage());
         verify(s3).abortMultipartUpload(any(AbortMultipartUploadRequest.class));
         verify(s3, never()).completeMultipartUpload(any(CompleteMultipartUploadRequest.class));
     }
