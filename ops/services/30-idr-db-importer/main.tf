@@ -19,7 +19,7 @@ locals {
 }
 
 module "platform" {
-  source    = "github.com/CMSgov/cdap//terraform/modules/platform?ref=8a6527c0689bb46ae0e74bd47e4087ab59cff1b0"
+  source    = "github.com/CMSgov/cdap//terraform/modules/platform?ref=038e36fd89006bb1c9bc45cafcce8b17b392fe7f"
   providers = { aws = aws, aws.secondary = aws.secondary }
 
   app          = local.app
@@ -31,7 +31,7 @@ module "platform" {
 
 
 module "service" {
-  source = "github.com/CMSgov/cdap//terraform/modules/service?ref=52af0763fab4e65b29ead8bf88774f0bad4bdd87"
+  source = "github.com/CMSgov/cdap//terraform/modules/service?ref=038e36fd89006bb1c9bc45cafcce8b17b392fe7f"
 
   cluster_arn          = data.aws_ecs_cluster.shared.arn
   cpu                  = 1024
@@ -71,6 +71,11 @@ module "service" {
       { name = "IDR_SNOWFLAKE_ROLE", valueFrom = data.aws_ssm_parameter.snowflake_role[0].arn }
     ] : []
   )
+
+  # CrowdStrike Falcon (CLDSPT-117168). Set to false and re-apply to roll back.
+  # entry_point is only used when Falcon is on; it is the image's CMD from idr-db-importer/Dockerfile.
+  enable_crowdstrike_falcon = true
+  entry_point               = ["/bin/sh", "-c", "java --add-opens=java.base/java.nio=ALL-UNNAMED -XX:+UseContainerSupport -jar ab2d-idr-db-importer.jar"]
 }
 
 module "idr_db_importer_bucket" {
