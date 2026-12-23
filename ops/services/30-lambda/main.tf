@@ -48,8 +48,8 @@ locals {
   java_options          = "-XX:+TieredCompilation -XX:TieredStopAtLevel=1"
   efs_mount             = "/mnt/efs"
   audit_schedule        = "2 hours"
-  ndjson_ttl            = 72
-  efs_security_group_id = data.aws_security_group.efs_sg.id
+  ndjson_ttl            = var.audit_files_ttl_hours
+  efs_security_group_id = coalesce(one(data.aws_security_groups.own_efs.ids), data.aws_security_group.efs_sg.id)
   vpc_id                = module.platform.vpc_id
   node_subnet_ids       = keys(module.platform.private_subnets)
   db_sg_id              = data.aws_security_group.db.id
