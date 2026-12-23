@@ -97,12 +97,11 @@ class BasisFieldCoverageTest {
         BasisFieldCoverage coverage = new BasisFieldCoverage(dictionary);
         BasisFieldCoverage.Report report = coverage.check(eobs);
 
-        new CoverageReport(benes, report.claimsByType())
-                .live(report, coverage.absent(bfdDictionary, eobs))
+        new CoverageReport()
+                .live(benes, report, coverage.absent(bfdDictionary, eobs), coverage.pathErrors())
+                .profiles(profiles.requiredNotShared(dictionary), profiles.notInProfile(dictionary))
                 .dictionaries(DataDictionary.missingFrom(bfdDictionary, dictionary),
                         DataDictionary.missingFrom(dictionary, bfdDictionary))
-                .profiles(profiles.requiredNotShared(dictionary), profiles.notInProfile(dictionary))
-                .pathErrors(coverage.pathErrors())
                 .publish();
 
         List<ClaimType> missing = Arrays.stream(ClaimType.values())

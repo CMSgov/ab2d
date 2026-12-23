@@ -20,48 +20,53 @@ import java.util.stream.Stream;
  */
 class CoverageReport {
 
+    private static final String RULE = "=".repeat(100);
+
     private final StringBuilder out = new StringBuilder("\nBasis field coverage\n");
+    private int sectionNumber;
 
-    CoverageReport(List<Long> benes, Map<ClaimType, Integer> claimsByType) {
-        out.append("Benes: ").append(benes).append('\n');
-        out.append("Claims by type: ").append(claimsByType).append("\n\n");
-    }
-
-    /** Sections that compare the dictionaries against the sampled claims */
-    CoverageReport live(BasisFieldCoverage.Report report, Map<String, Set<ClaimType>> bfdAbsent) {
-        section("Overshare", List.of("Element", "Kind", "Claim types", "Values", "Sample"),
+    /** Compares the dictionaries against claims fetched from BFD */
+    CoverageReport live(List<Long> benes, BasisFieldCoverage.Report report, Map<String, Set<ClaimType>> bfdAbsent,
+                        Map<String, String> pathErrors) {
+        part("LIVE: sandbox claims vs the dictionaries",
+                "Benes: " + benes, "Claims by type: " + report.claimsByType());
+        section("Overshare", "values in the claims that AB2D's dictionary doesn't allow for that claim type",
+                List.of("Element", "Kind", "Claim types", "Values", "Sample"),
                 report.overshare().stream()
                         .sorted(Comparator.comparing(BasisFieldCoverage.Overshare::kind)
                                 .thenComparing(BasisFieldCoverage.Overshare::signature))
                         .map(o -> List.of(shorten(o.signature()), o.kind(), claimTypes(o.claimTypes()),
                                 String.valueOf(o.count()), String.valueOf(o.sample())))
                         .toList());
-        section("Undershare or path error", List.of("Field", "No value for"), byClaimType(report.undershare()));
-        section("In BFD's Basis dictionary but no value in sampled claims", List.of("BFD field", "No value for"),
-                byClaimType(bfdAbsent));
+        section("Undershare or path error", "AB2D dictionary fields with no value in any sampled claim of the type",
+                List.of("Field", "No value for"), byClaimType(report.undershare()));
+        section("Missing from claims", "BFD dictionary fields with no value in any sampled claim of the type",
+                List.of("BFD field", "No value for"), byClaimType(bfdAbsent));
+        section("Path errors", "dictionary paths that failed to evaluate",
+                List.of("Field", "Error"), pathErrors.entrySet().stream()
+                        .map(e -> List.of(e.getKey(), e.getValue())).toList());
         return this;
     }
 
-    /** Sections that compare AB2D's dictionary with BFD's, by path and claim type */
-    CoverageReport dictionaries(List<Mismatch> bfdOnly, List<Mismatch> ab2dOnly) {
-        List<String> header = List.of("Field", "Kind", "Claim types", "Same element as", "Path");
-        section("In BFD's Basis dictionary, not in AB2D's", header, mismatches(bfdOnly));
-        section("In AB2D's dictionary, not in BFD's Basis dictionary", header, mismatches(ab2dOnly));
-        return this;
-    }
-
-    /** Sections that compare AB2D's dictionary with the Basis profiles */
+    /** Compares AB2D's dictionary with the Basis profiles */
     CoverageReport profiles(Map<String, Set<ClaimType>> requiredNotShared,
                             Map<String, Set<ClaimType>> notInProfile) {
-        section("Required by Basis profile, not in AB2D's dictionary", List.of("Element", "Claim types"),
-                byClaimType(requiredNotShared));
-        section("AB2D dictionary path not in Basis profile", List.of("Field", "Claim types"), byClaimType(notInProfile));
+        part("STATIC: AB2D's dictionary vs the CARIN BB Basis profiles");
+        section("Required, not in AB2D's dictionary", "required profile elements no dictionary row reaches",
+                List.of("Element", "Claim types"), byClaimType(requiredNotShared));
+        section("Not in profile", "AB2D dictionary paths naming an element the profile doesn't define",
+                List.of("Field", "Claim types"), byClaimType(notInProfile));
         return this;
     }
 
-    CoverageReport pathErrors(Map<String, String> errors) {
-        errors.forEach((field, error) ->
-                out.append("Dictionary path failed to evaluate: ").append(field).append(": ").append(error).append('\n'));
+    /** Compares AB2D's dictionary with BFD's, by path and claim type */
+    CoverageReport dictionaries(List<Mismatch> bfdOnly, List<Mismatch> ab2dOnly) {
+        part("STATIC: AB2D's dictionary vs BFD's Basis dictionary");
+        List<String> header = List.of("Field", "Kind", "Claim types", "Same element as", "Path");
+        section("In BFD's, not in AB2D's", "BFD dictionary rows with no AB2D row for the same path and claim type",
+                header, mismatches(bfdOnly));
+        section("In AB2D's, not in BFD's", "AB2D dictionary rows with no BFD row for the same path and claim type",
+                header, mismatches(ab2dOnly));
         return this;
     }
 
@@ -81,8 +86,16 @@ class CoverageReport {
         return out.toString();
     }
 
-    private void section(String title, List<String> header, List<List<String>> rows) {
-        out.append(title).append(" (").append(rows.size()).append(")\n");
+    private void part(String title, String... details) {
+        out.append('\n').append(RULE).append('\n').append(title).append('\n');
+        Arrays.stream(details).forEach(d -> out.append(d).append('\n'));
+        out.append(RULE).append("\n\n");
+    }
+
+    private void section(String title, String description, List<String> header, List<List<String>> rows) {
+        String heading = ++sectionNumber + ". " + title + " (" + rows.size() + ")";
+        out.append(heading).append('\n').append("-".repeat(heading.length())).append('\n');
+        out.append(description).append("\n\n");
         out.append(rows.isEmpty() ? "none\n" : table(header, rows)).append('\n');
     }
 
