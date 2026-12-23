@@ -7,6 +7,7 @@ import gov.cms.ab2d.bfd.client.BFDClient;
 import gov.cms.ab2d.bfd.client.BfdClientVersions;
 import gov.cms.ab2d.common.util.AB2DPostgresqlContainer;
 import gov.cms.ab2d.fhir.FhirVersion;
+import gov.cms.ab2d.testjobs.DataDictionary.Field;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.HttpClient;
 import org.apache.http.client.methods.CloseableHttpResponse;
@@ -27,17 +28,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,6 +44,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * overshared even though they're technically fine by default.
  * Benes are found by searching the sandbox bene id range in order, so the same benes are used while sandbox data
  * stays the same.
+ * The test also checks the dictionary against BFD's dictionary and the CARIN BB Basis profiles and reports
+ * a static analysis of possible gaps.
  */
 @SpringBootTest(properties = "spring.profiles.active=prod")
 @ComponentScan(basePackages = {"gov.cms.ab2d.bfd.client"})
@@ -61,11 +59,10 @@ class BasisFieldCoverageTest {
     private static final int MAX_CANDIDATES = 300;
     private static final int CLAIMS_PER_TYPE = 5;
 
-    private static final String PROFILE = "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit-";
-    private static final String BASIS_PROFILES = String.join(",",
-            PROFILE + "Inpatient-Institutional-Basis%7C2.2.0",
-            PROFILE + "Outpatient-Institutional-Basis%7C2.2.0",
-            PROFILE + "Professional-NonClinician-Basis%7C2.2.0");
+    private static final String BASIS_PROFILES = ClaimType.byBasisProfile().keySet().stream()
+            .map(name -> "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit-"
+                    + name + "-Basis%7C2.2.0")
+            .collect(Collectors.joining(","));
 
     @Container
     private static final AB2DLocalstackContainer LOCALSTACK_CONTAINER = new AB2DLocalstackContainer();
@@ -83,41 +80,53 @@ class BasisFieldCoverageTest {
 
     @Test
     void basisFieldCoverage() throws IOException {
-        List<BasisFieldCoverage.Field> dictionary;
+        List<Field> dictionary;
         try (InputStream csv = getClass().getResourceAsStream("/ab2d-v3-dictionary.csv")) {
-            dictionary = BasisFieldCoverage.readDictionary(csv);
+            dictionary = DataDictionary.readAb2d(csv);
         }
+        List<Field> bfdDictionary;
+        try (InputStream yaml = getClass().getResourceAsStream("/bfd-eob-dictionary.yaml")) {
+            bfdDictionary = DataDictionary.readBfd(yaml);
+        }
+        BasisProfiles profiles = new BasisProfiles();
 
         List<Long> benes = new ArrayList<>();
         List<ExplanationOfBenefit> eobs = new ArrayList<>();
         findBenes(benes, eobs);
 
-        BasisFieldCoverage.Report report = new BasisFieldCoverage(dictionary).check(eobs);
-        printReport(report, benes);
+        BasisFieldCoverage coverage = new BasisFieldCoverage(dictionary);
+        BasisFieldCoverage.Report report = coverage.check(eobs);
 
-        List<String> missing = BasisFieldCoverage.CLAIM_TYPES.stream()
+        new CoverageReport()
+                .live(benes, report, coverage.absent(bfdDictionary, eobs), coverage.pathErrors())
+                .profiles(profiles.requiredNotShared(dictionary), profiles.notInProfile(dictionary))
+                .dictionaries(DataDictionary.missingFrom(bfdDictionary, dictionary),
+                        DataDictionary.missingFrom(dictionary, bfdDictionary))
+                .publish();
+
+        List<ClaimType> missing = Arrays.stream(ClaimType.values())
                 .filter(t -> !report.claimsByType().containsKey(t)).toList();
         assertTrue(missing.isEmpty(), "No claims for " + missing + " (benes " + benes + ")");
     }
 
     /** searches for benes, and if they have a claim that we don't have enough of yet, keep the id */
     private void findBenes(List<Long> benes, List<ExplanationOfBenefit> eobs) throws IOException {
-        Map<String, Integer> counts = new HashMap<>();
+        Map<ClaimType, Integer> counts = new EnumMap<>(ClaimType.class);
         for (int i = 0; i < MAX_CANDIDATES && !hasEnough(counts); i++) {
             long bene = FIRST_CANDIDATE - i;
             List<ExplanationOfBenefit> found = fetchBasisEobs(bene);
             boolean useful = found.stream()
-                    .anyMatch(e -> counts.getOrDefault(BasisFieldCoverage.claimType(e), 0) < CLAIMS_PER_TYPE);
+                    .anyMatch(e -> counts.getOrDefault(ClaimType.of(e), 0) < CLAIMS_PER_TYPE);
             if (useful) {
                 benes.add(bene);
                 eobs.addAll(found);
-                found.forEach(e -> counts.merge(BasisFieldCoverage.claimType(e), 1, Integer::sum));
+                found.forEach(e -> counts.merge(ClaimType.of(e), 1, Integer::sum));
             }
         }
     }
 
-    private static boolean hasEnough(Map<String, Integer> counts) {
-        return BasisFieldCoverage.CLAIM_TYPES.stream().allMatch(t -> counts.getOrDefault(t, 0) >= CLAIMS_PER_TYPE);
+    private static boolean hasEnough(Map<ClaimType, Integer> counts) {
+        return Arrays.stream(ClaimType.values()).allMatch(t -> counts.getOrDefault(t, 0) >= CLAIMS_PER_TYPE);
     }
 
     private List<ExplanationOfBenefit> fetchBasisEobs(long bene) throws IOException {
@@ -138,66 +147,5 @@ class BasisFieldCoverageTest {
             url = bundle.getLink(Bundle.LINK_NEXT) == null ? null : bundle.getLink(Bundle.LINK_NEXT).getUrl();
         }
         return eobs;
-    }
-
-    /** using system.out so that the table doesn't get separated into different lines */
-    private static void printReport(BasisFieldCoverage.Report report, List<Long> benes) throws IOException {
-        List<List<String>> overshare = report.overshare().stream()
-                .sorted(Comparator.comparing(BasisFieldCoverage.Overshare::kind)
-                        .thenComparing(BasisFieldCoverage.Overshare::signature))
-                .map(o -> List.of(shorten(o.signature()), o.kind(), claimTypes(o.claimTypes()),
-                        String.valueOf(o.count()), String.valueOf(o.sample())))
-                .toList();
-        List<List<String>> undershare = report.undershare().entrySet().stream()
-                .map(e -> List.of(e.getKey(), claimTypes(e.getValue())))
-                .toList();
-
-        StringBuilder out = new StringBuilder("\nBasis field coverage\n");
-        out.append("Benes: ").append(benes).append('\n');
-        out.append("Claims by type: ").append(report.claimsByType()).append("\n\n");
-        out.append("Overshare (").append(overshare.size()).append(")\n");
-        out.append(table(List.of("Element", "Kind", "Claim types", "Values", "Sample"), overshare)).append('\n');
-        out.append("Undershare or path error (").append(undershare.size()).append(")\n");
-        out.append(table(List.of("Field", "No value for"), undershare));
-        report.pathErrors().forEach((field, error) ->
-                out.append("\nDictionary path failed to evaluate: ").append(field).append(": ").append(error));
-        System.out.println(out);
-
-        // adds backticks so we get a code block for the table. Another more arduous option is to make the table markdown
-        String summary = System.getenv("GITHUB_STEP_SUMMARY");
-        if (summary != null) {
-            Files.writeString(Path.of(summary), "```\n" + out + "\n```\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        }
-    }
-
-    private static String shorten(String signature) {
-        return signature.replaceFirst("^ExplanationOfBenefit\\.", "").replace("/Coding]", "]")
-                .replaceAll("\\[[^\\]]*/([^/\\]]+)]", "[$1]");
-    }
-
-    private static String claimTypes(Set<String> types) {
-        return types.size() == BasisFieldCoverage.CLAIM_TYPES.size() ? "all" : String.join(", ", types);
-    }
-
-    private static String table(List<String> header, List<List<String>> rows) {
-        int[] widths = new int[header.size()];
-        for (List<String> row : Stream.concat(Stream.of(header), rows.stream()).toList()) {
-            for (int i = 0; i < row.size(); i++) {
-                widths[i] = Math.max(widths[i], row.get(i).length());
-            }
-        }
-        StringBuilder out = new StringBuilder();
-        appendRow(out, header, widths);
-        appendRow(out, Arrays.stream(widths).mapToObj("-"::repeat).toList(), widths);
-        rows.forEach(row -> appendRow(out, row, widths));
-        return out.toString();
-    }
-
-    private static void appendRow(StringBuilder out, List<String> row, int[] widths) {
-        StringBuilder line = new StringBuilder();
-        for (int i = 0; i < row.size(); i++) {
-            line.append(i == 0 ? "" : " | ").append(String.format("%-" + widths[i] + "s", row.get(i)));
-        }
-        out.append(line.toString().stripTrailing()).append('\n');
     }
 }
