@@ -231,3 +231,5 @@ databaseChangeLog:
       file: db/changelog/v2026/rename_pause_resume_property_keys.sql
   - include:
       file: db/changelog/v2026/add_newbe_property.sql
+  - include:
+      file: db/changelog/v2026/add_job_newbe_columns.sql

@@ -16,11 +16,13 @@ import java.time.OffsetDateTime;
 
 import static gov.cms.ab2d.common.util.PropertyConstants.NEWBE_ENABLED;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -66,7 +68,7 @@ class NewbeJobProcessorImplTest {
                 Contract.ContractType.NORMAL, 0, 0);
         when(contractWorkerClient.getContractByContractNumber(CONTRACT)).thenReturn(contract);
 
-        processor.uploadBeneficiaryList(job);
+        processor.prepareBeneficiaryList(job);
 
         verify(patientIdsFileWriter).write(job, contract);
     }
@@ -75,7 +77,7 @@ class NewbeJobProcessorImplTest {
     void whenNotV3Job_thenNothingIsWritten() {
         job.setFhirVersion(FhirVersion.R4);
 
-        assertThrows(IllegalArgumentException.class, () -> processor.uploadBeneficiaryList(job));
+        assertThrows(IllegalArgumentException.class, () -> processor.prepareBeneficiaryList(job));
         verify(patientIdsFileWriter, never()).write(any(), any());
     }
 
@@ -83,7 +85,7 @@ class NewbeJobProcessorImplTest {
     void whenContractMissing_thenNothingIsWritten() {
         when(contractWorkerClient.getContractByContractNumber(CONTRACT)).thenReturn(null);
 
-        assertThrows(IllegalArgumentException.class, () -> processor.uploadBeneficiaryList(job));
+        assertThrows(IllegalArgumentException.class, () -> processor.prepareBeneficiaryList(job));
         verify(patientIdsFileWriter, never()).write(any(), any());
     }
 }

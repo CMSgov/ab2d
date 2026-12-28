@@ -35,6 +35,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.AfterEach;
@@ -47,6 +48,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.Resource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.annotation.DirtiesContext;
@@ -118,6 +120,9 @@ class JobServiceTest extends JobCleanup {
     @Autowired
     private ContractService contractService;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @MockitoBean
     private SQSEventClient sqsEventClient;
 
@@ -185,6 +190,8 @@ class JobServiceTest extends JobCleanup {
         assertEquals(JobStatus.SUBMITTED, job.getStatus());
         assertEquals(0, job.getJobOutputs().size());
         assertNull(job.getLastPollTime());
+        assertFalse(job.isNewbeJob());
+        assertNull(job.getNewbeJobId());
         assertNull(job.getExpiresAt());
         assertTrue(job.getJobUuid().matches("[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"));
         assertEquals(JobStartedBy.PDP, job.getStartedBy());

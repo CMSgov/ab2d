@@ -15,7 +15,26 @@ public class DisabledNewbeJobProcessor implements NewbeJobProcessor {
     }
 
     @Override
-    public void uploadBeneficiaryList(Job job) {
-        throw new IllegalStateException("NEWBE is disabled");
+    public void prepareBeneficiaryList(Job job) {
+        throw disabled();
+    }
+
+    @Override
+    public void submitSharedExport(Job job) {
+        throw disabled();
+    }
+
+    @Override
+    public void checkJobStatus(Job job) {
+        throw disabled();
+    }
+
+    @Override
+    public void updateJobRecords(Job job) {
+        throw disabled();
+    }
+
+    private static IllegalStateException disabled() {
+        return new IllegalStateException("NEWBE is disabled");
     }
 }
