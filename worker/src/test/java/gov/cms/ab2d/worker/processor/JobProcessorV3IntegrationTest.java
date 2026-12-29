@@ -296,32 +296,40 @@ class JobProcessorV3IntegrationTest extends JobCleanup {
     }
 
     @Test
-    void skipsNewbeUploadWhenDisabled(CapturedOutput out) {
+    void skipsNewbeStepsWhenDisabled(CapturedOutput out) {
         when(coverageV3Service.moveFromStagingToRecentCoverage(any(), any())).thenReturn(SYNC_SUCCESSFUL_FOR_CONTRACT);
         cut.process(job.getJobUuid());
-        verify(newbeJobProcessor, never()).uploadBeneficiaryList(any());
+        verify(newbeJobProcessor).isEnabled();
+        verifyNoMoreInteractions(newbeJobProcessor);
         assertTrue(out.getOut().contains("Job: [S0001] is DONE"));
     }
 
     @Test
-    void uploadsNewbeListAfterBuildingAggregatedTable(CapturedOutput out) {
+    void runsNewbeStepsInOrderAfterBuildingAggregatedTable(CapturedOutput out) {
         when(coverageV3Service.moveFromStagingToRecentCoverage(any(), any())).thenReturn(SYNC_SUCCESSFUL_FOR_CONTRACT);
         when(newbeJobProcessor.isEnabled()).thenReturn(true);
         cut.process(job.getJobUuid());
 
         var order = inOrder(coverageV3Service, newbeJobProcessor);
         order.verify(coverageV3Service).createAggregatedAttributionTable(contract.getContractNumber());
-        order.verify(newbeJobProcessor).uploadBeneficiaryList(argThat(j -> j.getJobUuid().equals(job.getJobUuid())));
+        order.verify(newbeJobProcessor).prepareBeneficiaryList(argThat(j -> j.getJobUuid().equals(job.getJobUuid())));
+        order.verify(newbeJobProcessor).submitSharedExport(argThat(j -> j.getJobUuid().equals(job.getJobUuid())));
+        order.verify(newbeJobProcessor).checkJobStatus(argThat(j -> j.getJobUuid().equals(job.getJobUuid())));
+        order.verify(newbeJobProcessor).updateJobRecords(argThat(j -> j.getJobUuid().equals(job.getJobUuid())));
         assertTrue(out.getOut().contains("Job: [S0001] is DONE"));
     }
 
     @Test
-    void jobFinishesWhenNewbeUploadFails(CapturedOutput out) {
+    void failedNewbeStepSkipsTheRestAndJobFinishes(CapturedOutput out) {
         when(coverageV3Service.moveFromStagingToRecentCoverage(any(), any())).thenReturn(SYNC_SUCCESSFUL_FOR_CONTRACT);
         when(newbeJobProcessor.isEnabled()).thenReturn(true);
-        doThrow(new RuntimeException("access denied")).when(newbeJobProcessor).uploadBeneficiaryList(any());
+        doThrow(new RuntimeException("access denied")).when(newbeJobProcessor).prepareBeneficiaryList(any());
         cut.process(job.getJobUuid());
-        assertTrue(out.getOut().contains("[NEWBE] failed to upload beneficiary list for job " + job.getJobUuid()));
+
+        verify(newbeJobProcessor, never()).submitSharedExport(any());
+        verify(newbeJobProcessor, never()).checkJobStatus(any());
+        verify(newbeJobProcessor, never()).updateJobRecords(any());
+        assertTrue(out.getOut().contains("[NEWBE] failed to process job " + job.getJobUuid()));
         assertTrue(out.getOut().contains("Job: [S0001] is DONE"));
     }
 

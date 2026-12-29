@@ -105,6 +105,12 @@ public class Job {
 
     private boolean pauseEligible;
 
+    @Column(name = "is_newbe_job")
+    private boolean newbeJob;
+
+    // Job ID returned by NEWBE's $shared-export
+    private String newbeJobId;
+
     public void addJobOutput(JobOutput jobOutput) {
         jobOutputs.add(jobOutput);
         jobOutput.setJob(this);

@@ -114,7 +114,7 @@ public class JobProcessorImpl implements JobProcessor {
                 trySyncCoverageV3(job.getContractNumber());
                 coverageV3Service.createAggregatedAttributionTable(job.getContractNumber());
                 if (newbeJobProcessor.isEnabled()) {
-                    uploadNewbeBeneficiaryList(job);
+                    processNewbeJob(job);
                 }
             }
             processJob(job, outputDirPath);
@@ -397,12 +397,15 @@ public class JobProcessorImpl implements JobProcessor {
         }
     }
 
-    // A failed upload must not stop the job
-    private void uploadNewbeBeneficiaryList(Job job) {
+    // Runs the NEWBE steps in order. A failed step skips the rest, but must not stop the job.
+    private void processNewbeJob(Job job) {
         try {
-            newbeJobProcessor.uploadBeneficiaryList(job);
+            newbeJobProcessor.prepareBeneficiaryList(job);
+            newbeJobProcessor.submitSharedExport(job);
+            newbeJobProcessor.checkJobStatus(job);
+            newbeJobProcessor.updateJobRecords(job);
         } catch (Exception e) {
-            log.error("[NEWBE] failed to upload beneficiary list for job {}", job.getJobUuid(), e);
+            log.error("[NEWBE] failed to process job {}", job.getJobUuid(), e);
         }
     }
 
