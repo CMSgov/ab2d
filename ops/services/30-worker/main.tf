@@ -14,7 +14,7 @@ module "data_db_writer_instance" {
 }
 
 module "platform" {
-  source    = "github.com/CMSgov/cdap//terraform/modules/platform?ref=8a6527c0689bb46ae0e74bd47e4087ab59cff1b0"
+  source    = "github.com/CMSgov/cdap//terraform/modules/platform?ref=038e36fd89006bb1c9bc45cafcce8b17b392fe7f"
   providers = { aws = aws, aws.secondary = aws.secondary }
 
   app          = local.app
@@ -131,7 +131,7 @@ module "cluster" {
 }
 
 module "service" {
-  source = "github.com/CMSgov/cdap//terraform/modules/service?ref=9e5873303a56eb3360ca9eae93e5c96fc6f3ec64"
+  source = "github.com/CMSgov/cdap//terraform/modules/service?ref=038e36fd89006bb1c9bc45cafcce8b17b392fe7f"
 
   cluster_arn                       = module.cluster.this.arn
   cpu                               = local.ecs_task_def_cpu_worker
@@ -220,4 +220,9 @@ module "service" {
       name = "var_logs"
     }
   ]
+
+  # CrowdStrike Falcon (CLDSPT-117168). Set to false and re-apply to roll back.
+  # entry_point is only used when Falcon is on; it is the image's CMD from worker/Dockerfile.
+  enable_crowdstrike_falcon = true
+  entry_point               = ["sh", "-c", "exec java -XX:+UseContainerSupport -XX:InitialRAMPercentage=$${JVM_INITIAL_RAM} -XX:MinRAMPercentage=$${JVM_MIN_RAM} -XX:MaxRAMPercentage=$${JVM_MAX_RAM} -javaagent:/usr/src/ab2d-worker/datadog/dd-java-agent.jar -jar worker.jar"]
 }

@@ -3,3 +3,12 @@ repos:
     rev: v8.19.2
     hooks:
       - id: gitleaks
+  - repo: local
+    hooks:
+      - id: forbid-sensitive-files
+        name: Block tfplan/tfstate/tfvars/.env/keys
+        language: fail
+        entry: "Sensitive file type; do not commit."
+        files: '(tfplan|\.plan$|plan\.out$|tfstate|\.tfvars(\.json)?$|(^|/)\.env(\..+)?$|\.pem$|\.key$)'
+        # Existing test-only certs used by the BFD client tests
+        exclude: '^libs/ab2d-bfd/src/test/resources/'
