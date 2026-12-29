@@ -2,6 +2,7 @@ package gov.cms.ab2d.testjobs;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.fhirpath.IFhirPath;
+import gov.cms.ab2d.testjobs.DataDictionary.Field;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.BackboneElement;
 import org.hl7.fhir.r4.model.Base;
@@ -15,13 +16,10 @@ import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Property;
 import org.hl7.fhir.r4.model.Resource;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -39,57 +37,32 @@ import java.util.stream.Collectors;
  */
 public class BasisFieldCoverage {
 
-    public static final List<String> CLAIM_TYPES = List.of("Carrier", "Inpatient", "Outpatient", "HHA", "DME", "Hospice", "SNF");
-
-    private static final String CLM_TYPE_SYSTEM = "https://bluebutton.cms.gov/fhir/CodeSystem/CLM-TYPE-CD";
-    private static final Map<String, String> CLM_TYPE_CD = Map.ofEntries(
-            Map.entry("10", "HHA"), Map.entry("20", "SNF"), Map.entry("30", "SNF"), Map.entry("40", "Outpatient"),
-            Map.entry("50", "Hospice"), Map.entry("60", "Inpatient"), Map.entry("61", "Inpatient"),
-            Map.entry("71", "Carrier"), Map.entry("72", "Carrier"), Map.entry("81", "DME"), Map.entry("82", "DME"));
-
     /** we only want the actual path component */
     private static final Pattern VALUE_TRANSFORM = Pattern.compile(
             "\\.(substring|toString|first|last|single|trim|upper|lower)\\([^()]*\\)$");
 
     /** choice values (e.g. serviced[x]) have to be resolved as "serviced.ofType(x)" so we have to pull out the type */
-    private static final Pattern CHOICE_NAME = Pattern.compile(
+    static final Pattern CHOICE_NAME = Pattern.compile(
             "\\.(value|serviced|location|timing|diagnosis|procedure)"
                     + "(Date|DateTime|String|Boolean|Period|CodeableConcept|Reference|Quantity|Identifier|Coding|Address|Money)\\b");
     private static final Set<String> PRIMITIVES = Set.of("Date", "DateTime", "String", "Boolean");
 
-    /** One dictionary row. A field found in several places has a row per path, all with the same name. */
-    public record Field(String name, Set<String> claimTypes, String path) { }
+    public record Overshare(String signature, String kind, Set<ClaimType> claimTypes, int count, String sample) { }
 
-    public record Overshare(String signature, String kind, Set<String> claimTypes, int count, String sample) { }
-
-    public record Report(Map<String, Integer> claimsByType, List<Overshare> overshare,
-                         Map<String, Set<String>> undershare, Map<String, String> pathErrors) { }
+    public record Report(Map<ClaimType, Integer> claimsByType, List<Overshare> overshare,
+                         Map<String, Set<ClaimType>> undershare) { }
 
     private final IFhirPath fhirPath = FhirContext.forR4Cached().newFhirPath();
     private final List<Field> fields;
+    private final Map<String, String> pathErrors = new TreeMap<>();
 
     public BasisFieldCoverage(List<Field> fields) {
         this.fields = fields;
     }
 
-    /** data dictionary csv reader, creates the "fields" that the constructor takes as input */
-    public static List<Field> readDictionary(InputStream csv) throws IOException {
-        List<Field> out = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(csv, StandardCharsets.UTF_8))) {
-            reader.readLine();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                List<String> cols = splitCsv(line);
-                String path = cols.get(2);
-                if (!path.startsWith("ExplanationOfBenefit")) {
-                    continue;
-                }
-                Set<String> claimTypes = cols.get(1).isBlank()
-                        ? new TreeSet<>(CLAIM_TYPES) : new TreeSet<>(List.of(cols.get(1).split(",")));
-                out.add(new Field(cols.get(0), claimTypes, toHapiPath(path)));
-            }
-        }
-        return out;
+    /** Paths that failed to evaluate */
+    public Map<String, String> pathErrors() {
+        return pathErrors;
     }
 
     // converts a dictionary path to a valid HAPI path
@@ -106,21 +79,12 @@ public class BasisFieldCoverage {
         });
     }
 
-    public static String claimType(ExplanationOfBenefit eob) {
-        return eob.getType().getCoding().stream()
-                .filter(c -> CLM_TYPE_SYSTEM.equals(c.getSystem()))
-                .map(c -> CLM_TYPE_CD.get(c.getCode()))
-                .findFirst().orElse(null);
-    }
-
     public Report check(List<ExplanationOfBenefit> eobs) {
-        Map<String, Integer> claimsByType = new TreeMap<>();
+        Map<ClaimType, Integer> claimsByType = new EnumMap<>(ClaimType.class);
         Map<String, OverAcc> overshare = new TreeMap<>();
-        Map<String, Set<String>> matchedTypes = new HashMap<>();
-        Map<String, String> pathErrors = new TreeMap<>();
 
         for (ExplanationOfBenefit eob : eobs) {
-            String type = claimType(eob);
+            ClaimType type = ClaimType.of(eob);
             claimsByType.merge(type, 1, Integer::sum);
 
             // This is the undersharing portion of the check
@@ -132,19 +96,8 @@ public class BasisFieldCoverage {
             Set<Base> otherTypes = Collections.newSetFromMap(new IdentityHashMap<>());
             for (Field field : fields) {
                 boolean isAuthorized = field.claimTypes().contains(type);
-                List<Base> matched;
-                try {
-                    matched = fhirPath.evaluate(eob, field.path(), Base.class);
-                } catch (Exception e) {
-                    pathErrors.putIfAbsent(field.name(), field.path() + " -> " + e.getMessage());
-                    continue;
-                }
-                for (Base base : matched) {
+                for (Base base : evaluate(eob, field)) {
                     collect(base, isAuthorized ? authorized : otherTypes);
-                }
-
-                if (isAuthorized && matched.stream().anyMatch(BasisFieldCoverage::hasValue)) {
-                    matchedTypes.computeIfAbsent(field.name(), _ -> new TreeSet<>()).add(type);
                 }
             }
 
@@ -212,19 +165,49 @@ public class BasisFieldCoverage {
             }
         }
 
-        Map<String, Set<String>> undershare = new TreeMap<>();
-        for (Field field : fields) {
-            Set<String> missing = field.claimTypes().stream()
-                    .filter(claimsByType::containsKey)
-                    .filter(t -> !matchedTypes.getOrDefault(field.name(), Set.of()).contains(t))
-                    .collect(Collectors.toCollection(TreeSet::new));
-            if (!missing.isEmpty()) {
-                undershare.computeIfAbsent(field.name(), _ -> new TreeSet<>()).addAll(missing);
+        return new Report(claimsByType, overshare.values().stream().map(OverAcc::toOvershare).toList(),
+                absent(fields, eobs));
+    }
+
+    /**
+     * For each field, check if it is present in the eobs. Returns the pair of <field, set(claimTypes)> for each
+     * field, which indicates which claimTypes the field is absent from.
+     */
+    public Map<String, Set<ClaimType>> absent(List<Field> dictionary, List<ExplanationOfBenefit> eobs) {
+        Map<String, Set<ClaimType>> found = new HashMap<>();
+        Set<ClaimType> sampled = EnumSet.noneOf(ClaimType.class);
+        for (ExplanationOfBenefit eob : eobs) {
+            ClaimType type = ClaimType.of(eob);
+            sampled.add(type);
+            for (Field field : dictionary) {
+                Set<ClaimType> foundFor = found.computeIfAbsent(field.name(), _ -> EnumSet.noneOf(ClaimType.class));
+                if (field.claimTypes().contains(type) && !foundFor.contains(type)
+                        && evaluate(eob, field).stream().anyMatch(BasisFieldCoverage::hasValue)) {
+                    foundFor.add(type);
+                }
             }
         }
 
-        return new Report(claimsByType, overshare.values().stream().map(OverAcc::toOvershare).toList(),
-                undershare, pathErrors);
+        Map<String, Set<ClaimType>> out = new TreeMap<>();
+        for (Field field : dictionary) {
+            Set<ClaimType> missing = EnumSet.copyOf(sampled);
+            missing.retainAll(field.claimTypes());
+            missing.removeAll(found.get(field.name()));
+            if (!missing.isEmpty()) {
+                out.computeIfAbsent(field.name(), _ -> EnumSet.noneOf(ClaimType.class)).addAll(missing);
+            }
+        }
+        return out;
+    }
+
+    private List<Base> evaluate(ExplanationOfBenefit eob, Field field) {
+        String path = toHapiPath(field.path());
+        try {
+            return fhirPath.evaluate(eob, path, Base.class);
+        } catch (Exception e) {
+            pathErrors.putIfAbsent(field.name(), path + " -> " + e.getMessage());
+            return List.of();
+        }
     }
 
     private static boolean hasValue(Base base) {
@@ -245,7 +228,7 @@ public class BasisFieldCoverage {
 
     /**
      * Starting at the backbone element (owner), anything one level down is a "unit". Every leaf is part of a unit
-     * Some units are just a leaf and nothing else. Some units contain a couple of leafs (e.g. coding -> code/display/system))
+     * Some units are just a leaf and nothing else. Some units contain a couple of leafs (e.g. coding -> code/display/system)
      * Keys are a set of common units that define something about the owner, and if a leaf is a key, it shouldn't be
      * considered for overshare.
      */
@@ -302,37 +285,13 @@ public class BasisFieldCoverage {
         return codings.isEmpty() ? null : codings.getFirst().getCode();
     }
 
-    private static List<String> splitCsv(String line) {
-        List<String> cols = new ArrayList<>();
-        StringBuilder cur = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < line.length(); i++) {
-            char ch = line.charAt(i);
-            if (ch == '"') {
-                if (quoted && i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                    cur.append('"');
-                    i++;
-                } else {
-                    quoted = !quoted;
-                }
-            } else if (ch == ',' && !quoted) {
-                cols.add(cur.toString());
-                cur.setLength(0);
-            } else {
-                cur.append(ch);
-            }
-        }
-        cols.add(cur.toString());
-        return cols;
-    }
-
     /**
      * Accumulator for overshared values to make it easier to report
      */
     private static final class OverAcc {
         private final String signature;
         private final String kind;
-        private final Set<String> claimTypes = new TreeSet<>();
+        private final Set<ClaimType> claimTypes = EnumSet.noneOf(ClaimType.class);
         private int count;
         private String sample;
 
@@ -341,8 +300,8 @@ public class BasisFieldCoverage {
             this.kind = kind;
         }
 
-        void add(String claimType, String value) {
-            claimTypes.add(String.valueOf(claimType));
+        void add(ClaimType claimType, String value) {
+            claimTypes.add(claimType);
             count++;
             if (sample == null) {
                 sample = value;

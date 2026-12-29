@@ -80,5 +80,11 @@
             <version>1.0.9</version>
             <scope>test</scope>
         </dependency>
+        <!-- reads BFD's data dictionary -->
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>
