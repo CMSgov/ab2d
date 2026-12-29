@@ -195,16 +195,6 @@ resource "aws_security_group_rule" "open_access_sandbox" {
   security_group_id = aws_security_group.pdp.id
 }
 
-resource "aws_security_group_rule" "cdap_ingress" {
-  type              = "ingress"
-  description       = "CDAP Platform Ingress"
-  from_port         = local.alb_listener_port
-  to_port           = local.alb_listener_port
-  protocol          = "tcp"
-  cidr_blocks       = [module.platform.platform_cidr]
-  security_group_id = aws_security_group.load_balancer.id
-}
-
 resource "aws_security_group_rule" "efs_ingress" {
   type                     = "ingress"
   description              = "NFS"
