@@ -36,6 +36,12 @@ class S3MultipartOutputStream extends OutputStream {
 
     private boolean closed;
 
+    // Metrics for load testing
+    private long bytesUploaded;
+    private long partUploadNanos;
+    private long maxPartUploadNanos;
+    private long completeNanos;
+
     S3MultipartOutputStream(S3Client s3, String bucket, String key, String contentType) {
         this.s3 = s3;
         this.bucket = bucket;
@@ -72,12 +78,16 @@ class S3MultipartOutputStream extends OutputStream {
             if (buffer.size() > 0 || parts.isEmpty()) {
                 uploadPart();
             }
+            long start = System.nanoTime();
             s3.completeMultipartUpload(CompleteMultipartUploadRequest.builder()
                     .bucket(bucket)
                     .key(key)
                     .uploadId(uploadId)
                     .multipartUpload(CompletedMultipartUpload.builder().parts(parts).build())
                     .build());
+            completeNanos = System.nanoTime() - start;
+            log.info("[NEWBE] completed multipart upload s3://{}/{} parts={} bytes={} completeMs={}",
+                    bucket, key, parts.size(), bytesUploaded, completeNanos / 1_000_000);
         } catch (RuntimeException e) {
             abortUpload();
             throw new IOException("Failed to complete upload of s3://" + bucket + "/" + key, e);
@@ -102,6 +112,7 @@ class S3MultipartOutputStream extends OutputStream {
     private void uploadPart() {
         int partNumber = parts.size() + 1;
         byte[] bytes = buffer.toByteArray();
+        long start = System.nanoTime();
         UploadPartResponse response = s3.uploadPart(UploadPartRequest.builder()
                         .bucket(bucket)
                         .key(key)
@@ -110,8 +121,35 @@ class S3MultipartOutputStream extends OutputStream {
                         .contentLength((long) bytes.length)
                         .build(),
                 RequestBody.fromBytes(bytes));
+        long elapsed = System.nanoTime() - start;
+        partUploadNanos += elapsed;
+        maxPartUploadNanos = Math.max(maxPartUploadNanos, elapsed);
+        bytesUploaded += bytes.length;
         parts.add(CompletedPart.builder().partNumber(partNumber).eTag(response.eTag()).build());
         buffer.reset();
+        log.debug("[NEWBE] uploaded part {} of s3://{}/{} bytes={} ms={}",
+                partNumber, bucket, key, bytes.length, elapsed / 1_000_000);
+    }
+
+    /** Bytes sent to S3 so far, not counting what is still buffered. */
+    long getBytesUploaded() {
+        return bytesUploaded;
+    }
+
+    int getPartCount() {
+        return parts.size();
+    }
+
+    long getPartUploadMillis() {
+        return partUploadNanos / 1_000_000;
+    }
+
+    long getMaxPartUploadMillis() {
+        return maxPartUploadNanos / 1_000_000;
+    }
+
+    long getCompleteMillis() {
+        return completeNanos / 1_000_000;
     }
 
     private void abortUpload() {

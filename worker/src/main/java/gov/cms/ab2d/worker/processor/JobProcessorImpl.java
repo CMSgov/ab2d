@@ -112,7 +112,10 @@ public class JobProcessorImpl implements JobProcessor {
             if (job.getFhirVersion() == FhirVersion.R4V3) {
                 log.info("Attempting to sync v3 coverage before creating aggregated table for {}", job.getContractNumber());
                 trySyncCoverageV3(job.getContractNumber());
+                long aggregateStart = System.currentTimeMillis();
                 coverageV3Service.createAggregatedAttributionTable(job.getContractNumber());
+                log.info("Created aggregated table for job {} contract {} in {} ms",
+                        jobUuid, job.getContractNumber(), System.currentTimeMillis() - aggregateStart);
                 if (newbeJobProcessor.isEnabled()) {
                     processNewbeJob(job);
                 }
@@ -399,13 +402,17 @@ public class JobProcessorImpl implements JobProcessor {
 
     // Runs the NEWBE steps in order. A failed step skips the rest, but must not stop the job.
     private void processNewbeJob(Job job) {
+        long start = System.currentTimeMillis();
         try {
             newbeJobProcessor.prepareBeneficiaryList(job);
             newbeJobProcessor.submitSharedExport(job);
             newbeJobProcessor.checkJobStatus(job);
             newbeJobProcessor.updateJobRecords(job);
+            log.info("[NEWBE] finished job {} contract {} in {} ms",
+                    job.getJobUuid(), job.getContractNumber(), System.currentTimeMillis() - start);
         } catch (Exception e) {
-            log.error("[NEWBE] failed to process job {}", job.getJobUuid(), e);
+            log.error("[NEWBE] failed to process job {} contract {} after {} ms",
+                    job.getJobUuid(), job.getContractNumber(), System.currentTimeMillis() - start, e);
         }
     }
 

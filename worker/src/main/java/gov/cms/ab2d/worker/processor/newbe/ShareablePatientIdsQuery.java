@@ -29,10 +29,9 @@ import java.util.function.LongConsumer;
 public class ShareablePatientIdsQuery {
 
     private static final String SHAREABLE_PATIENT_IDS = """
-            SELECT patient_id
+            SELECT patient_id, bool_and(share_data IS NOT false) AS shareable
             FROM {0}
             GROUP BY patient_id
-            HAVING bool_and(share_data IS NOT false)
             ORDER BY patient_id
             """;
 
@@ -49,7 +48,9 @@ public class ShareablePatientIdsQuery {
     /** Returns the number of IDs passed to {@code consumer}. The aggregated table must exist. */
     public long stream(CoveragePagingRequest request, LongConsumer consumer) {
         String contract = request.getContractNumber();
+        long start = System.nanoTime();
         verifyCoveragePeriods(request);
+        long verifyMs = millisSince(start);
 
         String table = MessageFormat.format(GetAggregatedCoverageMembership.AGGREGATED_TABLE_NAME, contract);
         String query = MessageFormat.format(SHAREABLE_PATIENT_IDS, table);
@@ -62,16 +63,31 @@ public class ShareablePatientIdsQuery {
                 ownTransaction = true;
             }
             long count = 0;
+            long optedOut = 0;
+            long queryStart = System.nanoTime();
+            long firstRowMs = -1;
             try (PreparedStatement statement = connection.prepareStatement(query,
                     ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
                 statement.setFetchSize(FETCH_SIZE);
                 try (ResultSet rs = statement.executeQuery()) {
+                    // Postgres groups and sorts the whole table before the first row comes back
+                    firstRowMs = millisSince(queryStart);
+                    log.info("[NEWBE] shareable patient IDs query for contract {} returned first rows after {} ms",
+                            contract, firstRowMs);
                     while (rs.next()) {
+                        if (!rs.getBoolean(2)) {
+                            optedOut++;
+                            continue;
+                        }
                         consumer.accept(rs.getLong(1));
                         count++;
                     }
                 }
             }
+            long queryMs = millisSince(queryStart);
+            log.info("[NEWBE] shareable patient IDs for contract {}: patients={} shareable={} optedOut={} "
+                            + "verifyCoverageMs={} firstRowMs={} queryAndConsumeMs={} fetchSize={}",
+                    contract, count + optedOut, count, optedOut, verifyMs, firstRowMs, queryMs, FETCH_SIZE);
             if (ownTransaction) {
                 connection.commit();
             }
@@ -107,6 +123,10 @@ public class ShareablePatientIdsQuery {
                 throw new IllegalArgumentException(message);
             }
         }
+    }
+
+    private static long millisSince(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
     }
 
     private static void rollbackQuietly(Connection connection, boolean ownTransaction) {
